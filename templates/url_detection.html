@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}URL Scanner — PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-10">
+
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+            <i class="fas fa-link" style="color: var(--cyan);"></i>
+            <span class="gradient-text">URL</span> Scanner
+        </h1>
+        <p class="mt-1" style="color: var(--text-muted);">Paste any URL to instantly check it for phishing, malware, and suspicious patterns.</p>
+    </div>
+
+    <div class="cyber-card p-8">
+        <div class="flex flex-col gap-4">
+            <div>
+                <label class="block text-sm font-medium text-white mb-2">Enter URL to Scan</label>
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style="color:var(--text-muted);">
+                        <i class="fas fa-globe"></i>
+                    </span>
+                    <input id="url-input" type="text" placeholder="https://example.com"
+                        class="form-input pl-9 pr-4 py-3 text-sm w-full">
+                </div>
+            </div>
+            <button id="analyze-btn" class="btn-security px-6 py-3 flex items-center justify-center gap-2">
+                <i class="fas fa-search"></i> Analyze URL
+            </button>
+        </div>
+
+        <!-- Scanning animation -->
+        <div id="scan-anim" class="hidden mt-8">
+            <div class="flex flex-col items-center gap-4">
+                <div class="relative w-20 h-20">
+                    <svg class="w-full h-full" viewBox="0 0 80 80">
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(0,212,255,0.1)" stroke-width="4"/>
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="#00d4ff" stroke-width="4"
+                            stroke-dasharray="213" stroke-dashoffset="213" stroke-linecap="round"
+                            style="transform-origin:center; animation: scanProgress 2s ease-in-out infinite;">
+                        </circle>
+                    </svg>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <i class="fas fa-link text-xl" style="color:var(--cyan);"></i>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <p class="text-white font-medium text-sm" id="scan-step">Initializing scan…</p>
+                    <p class="text-xs mt-1" style="color:var(--text-muted);">Checking threat databases</p>
+                </div>
+                <div class="w-full max-w-xs space-y-2">
+                    <div class="flex justify-between text-xs mb-1" style="color:var(--text-muted);">
+                        <span>Scan progress</span><span id="scan-pct">0%</span>
+                    </div>
+                    <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(0,212,255,0.1);">
+                        <div id="scan-bar" class="h-full rounded-full transition-all duration-500"
+                             style="width:0%; background:linear-gradient(90deg,#7c3aed,#00d4ff);"></div>
+                    </div>
+                </div>
+                <div class="flex gap-6 text-xs" style="color:var(--text-muted);">
+                    <span id="chk-ml"><i class="fas fa-circle-notch fa-spin mr-1"></i>ML Model</span>
+                    <span id="chk-domain"><i class="fas fa-circle-notch fa-spin mr-1"></i>Domain Rep</span>
+                    <span id="chk-ssl"><i class="fas fa-circle-notch fa-spin mr-1"></i>SSL Check</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="result" class="hidden mt-6"></div>
+    </div>
+
+    <!-- What we check -->
+    <div class="mt-6 cyber-card p-6">
+        <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+            <i class="fas fa-lightbulb" style="color: var(--yellow);"></i> What we check
+        </h3>
+        <ul class="grid grid-cols-2 gap-2 text-sm" style="color: var(--text-muted);">
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> IP-based URLs</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Suspicious TLDs</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> URL shorteners</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Phishing keywords</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Multiple subdomains</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> HTTPS validation</li>
+        </ul>
+    </div>
+</div>
+
+<style>
+@keyframes scanProgress {
+    0%   { stroke-dashoffset: 213; }
+    50%  { stroke-dashoffset: 0; }
+    100% { stroke-dashoffset: -213; }
+}
+.score-ring-fill { transition: stroke-dashoffset 1s ease; }
+</style>
+
+<script>
+const SCAN_STEPS = [
+    { label: 'Resolving domain…',        pct: 20 },
+    { label: 'Running ML classifier…',   pct: 45 },
+    { label: 'Checking SSL certificate…',pct: 65 },
+    { label: 'Querying threat database…',pct: 85 },
+    { label: 'Generating report…',       pct: 95 },
+];
+
+function animateScan() {
+    let i = 0;
+    const interval = setInterval(() => {
+        if (i >= SCAN_STEPS.length) { clearInterval(interval); return; }
+        document.getElementById('scan-step').textContent = SCAN_STEPS[i].label;
+        document.getElementById('scan-pct').textContent = SCAN_STEPS[i].pct + '%';
+        document.getElementById('scan-bar').style.width = SCAN_STEPS[i].pct + '%';
+        if (i >= 1) {
+            document.getElementById('chk-ml').innerHTML = '<i class="fas fa-check-circle mr-1" style="color:var(--green)"></i>ML Model';
+        }
+        if (i >= 2) {
+            document.getElementById('chk-domain').innerHTML = '<i class="fas fa-check-circle mr-1" style="color:var(--green)"></i>Domain Rep';
+        }
+        if (i >= 3) {
+            document.getElementById('chk-ssl').innerHTML = '<i class="fas fa-check-circle mr-1" style="color:var(--green)"></i>SSL Check';
+        }
+        i++;
+    }, 600);
+}
+
+function renderResult(data, container) {
+    const score = parseInt(data.score) || 0;
+    const isHigh = data.risk_level === 'High';
+    const isMed  = data.risk_level === 'Medium';
+    const scoreColor = isHigh ? '#ff4757' : isMed ? '#ffd32a' : '#00ff88';
+    const badgeClass = isHigh ? 'high' : isMed ? 'medium' : 'low';
+    const ringColor  = isHigh ? '#ff4757' : isMed ? '#ffd32a' : '#00ff88';
+    const circumference = 2 * Math.PI * 36; // r=36
+    const offset = circumference - (score / 100) * circumference;
+
+    // Parse details into key-value pairs if possible
+    let detailRows = '';
+    try {
+        const lines = (data.details || '').split('\n').filter(l => l.trim());
+        detailRows = lines.map(l => {
+            const [k, ...v] = l.split(':');
+            if (v.length) {
+                const val = v.join(':').trim();
+                const isGood = val.toLowerCase().includes('safe') || val.toLowerCase().includes('clean') || val === 'No' || val === 'False';
+                const isBad  = val.toLowerCase().includes('phish') || val.toLowerCase().includes('malicious') || val === 'Yes' || val === 'True';
+                const dot = isBad ? '#ff4757' : isGood ? '#00ff88' : '#64748b';
+                return `<div class="flex items-start justify-between gap-4 py-1.5 border-b" style="border-color:rgba(0,212,255,0.06)">
+                    <span class="text-xs" style="color:var(--text-muted)">${k.trim()}</span>
+                    <span class="text-xs font-medium text-right" style="color:${dot}">${val}</span>
+                </div>`;
+            }
+            return `<div class="py-1 text-xs" style="color:var(--text-muted)">${l}</div>`;
+        }).join('');
+    } catch(e) {
+        detailRows = `<pre class="text-xs whitespace-pre-wrap" style="color:var(--text-primary)">${data.details}</pre>`;
+    }
+
+    container.innerHTML = `
+        <div class="space-y-4">
+            <!-- Score + verdict -->
+            <div class="p-5 rounded-xl border flex items-center gap-6" style="background:var(--bg-secondary); border-color:${ringColor}40;">
+                <!-- Circular score gauge -->
+                <div class="flex-shrink-0 relative w-24 h-24">
+                    <svg viewBox="0 0 80 80" class="w-full h-full -rotate-90">
+                        <circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="6"/>
+                        <circle cx="40" cy="40" r="36" fill="none" stroke="${ringColor}" stroke-width="6"
+                            stroke-dasharray="${circumference}" stroke-dashoffset="${circumference}"
+                            stroke-linecap="round" class="score-ring-fill"
+                            id="score-ring" style="transition:stroke-dashoffset 1.2s ease;"/>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="text-xl font-black" style="color:${scoreColor}">${score}</span>
+                        <span class="text-xs" style="color:var(--text-muted)">/ 100</span>
+                    </div>
+                </div>
+                <div class="flex-1">
+                    <div class="flex items-center gap-3 mb-2">
+                        <span class="text-lg font-bold text-white">${data.prediction}</span>
+                        <span class="risk-badge ${badgeClass}">${data.risk_level} Risk</span>
+                    </div>
+                    <p class="text-sm" style="color:var(--text-muted)">
+                        ${isHigh ? '⚠️ This URL shows strong indicators of a phishing or malicious site. Do not visit.' :
+                          isMed  ? '⚡ This URL has some suspicious characteristics. Proceed with caution.' :
+                                   '✅ This URL appears safe based on our analysis.'}
+                    </p>
+                </div>
+            </div>
+
+            <!-- Signal breakdown -->
+            <div class="p-5 rounded-xl border" style="background:var(--bg-secondary); border-color:var(--border-glow);">
+                <h4 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                    <i class="fas fa-microscope" style="color:var(--cyan)"></i> Signal Breakdown
+                </h4>
+                <div class="space-y-0">${detailRows || '<p class="text-xs" style="color:var(--text-muted)">No details available.</p>'}</div>
+            </div>
+        </div>`;
+    container.classList.remove('hidden');
+
+    // Animate ring after render
+    setTimeout(() => {
+        const ring = document.getElementById('score-ring');
+        if (ring) ring.style.strokeDashoffset = offset;
+    }, 100);
+}
+
+document.getElementById('analyze-btn').addEventListener('click', async () => {
+    const url = document.getElementById('url-input').value.trim();
+    if (!url) return;
+    const btn = document.getElementById('analyze-btn');
+    const result = document.getElementById('result');
+    const anim = document.getElementById('scan-anim');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="security-spinner inline-block mr-2"></span> Scanning…';
+    result.classList.add('hidden');
+    anim.classList.remove('hidden');
+
+    // Reset checklist
+    ['chk-ml','chk-domain','chk-ssl'].forEach(id => {
+        document.getElementById(id).innerHTML = `<i class="fas fa-circle-notch fa-spin mr-1"></i>${id === 'chk-ml' ? 'ML Model' : id === 'chk-domain' ? 'Domain Rep' : 'SSL Check'}`;
+    });
+    document.getElementById('scan-bar').style.width = '0%';
+    document.getElementById('scan-pct').textContent = '0%';
+    animateScan();
+
+    try {
+        const res = await fetch('/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        anim.classList.add('hidden');
+        renderResult(data, result);
+    } catch(e) {
+        anim.classList.add('hidden');
+        result.innerHTML = '<p class="flash-error">Request failed. Please try again.</p>';
+        result.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-search"></i> Analyze URL';
+    }
+});
+
+document.getElementById('url-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('analyze-btn').click();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+
+    <!-- Welcome -->
+    <div class="cyber-card p-6 mb-8">
+        <div class="flex items-center justify-between flex-wrap gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-white mb-1">Welcome back, <span class="gradient-text">{{ user.username|title }}</span> 🛡️</h1>
+                <p style="color: var(--text-muted);">Your security overview — pick a tool or check your recent activity below.</p>
+            </div>
+            <a href="{{ url_for('threat_dashboard') }}" class="btn-cyber px-4 py-2 text-sm flex items-center gap-2">
+                <i class="fas fa-globe"></i> Threat Intelligence
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
+        <div class="stat-card flex items-center gap-4">
+            <div class="stat-icon bg-cyan-dim">
+                <i class="fas fa-link" style="color: var(--cyan);"></i>
+            </div>
+            <div>
+                <div class="stat-label">URLs Analyzed</div>
+                <div class="stat-value" id="urls-count">—</div>
+            </div>
+        </div>
+        <div class="stat-card flex items-center gap-4">
+            <div class="stat-icon bg-purple-dim">
+                <i class="fas fa-envelope" style="color: var(--purple);"></i>
+            </div>
+            <div>
+                <div class="stat-label">Emails Checked</div>
+                <div class="stat-value" id="emails-count">—</div>
+            </div>
+        </div>
+        <div class="stat-card flex items-center gap-4">
+            <div class="stat-icon bg-green-dim">
+                <i class="fas fa-file-shield" style="color: var(--green);"></i>
+            </div>
+            <div>
+                <div class="stat-label">Files Scanned</div>
+                <div class="stat-value" id="files-count">—</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tool Cards -->
+    <h2 class="text-lg font-semibold text-white mb-4">Detection Tools</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+
+        <!-- URL Scanner -->
+        <a href="{{ url_for('url_scanner') }}" class="cyber-card p-6 flex flex-col items-center text-center group transition-all hover:border-cyan-400/50 hover:-translate-y-1">
+            <div class="w-14 h-14 rounded-full flex items-center justify-center mb-4 bg-cyan-dim">
+                <i class="fas fa-link text-2xl" style="color: var(--cyan);"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-white mb-1">URL Scanner</h3>
+            <p class="text-sm mb-4" style="color: var(--text-muted);">Check any URL for phishing, malware, and suspicious patterns.</p>
+            <span class="btn-cyber px-4 py-1.5 text-sm mt-auto">Scan URL →</span>
+        </a>
+
+        <!-- Email Analyzer -->
+        <a href="{{ url_for('email_analyzer') }}" class="cyber-card p-6 flex flex-col items-center text-center group transition-all hover:border-purple-400/50 hover:-translate-y-1">
+            <div class="w-14 h-14 rounded-full flex items-center justify-center mb-4 bg-purple-dim">
+                <i class="fas fa-envelope text-2xl" style="color: var(--purple);"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-white mb-1">Email Analyzer</h3>
+            <p class="text-sm mb-4" style="color: var(--text-muted);">Detect phishing in email content using our DistilBERT AI model.</p>
+            <span class="btn-cyber px-4 py-1.5 text-sm mt-auto" style="color: var(--purple); border-color: rgba(124,58,237,0.35);">Analyze Email →</span>
+        </a>
+
+        <!-- File Scanner -->
+        <a href="{{ url_for('file_scanner') }}" class="cyber-card p-6 flex flex-col items-center text-center group transition-all hover:border-green-400/50 hover:-translate-y-1">
+            <div class="w-14 h-14 rounded-full flex items-center justify-center mb-4 bg-green-dim">
+                <i class="fas fa-file-shield text-2xl" style="color: var(--green);"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-white mb-1">File Scanner</h3>
+            <p class="text-sm mb-4" style="color: var(--text-muted);">Scan files with 70+ antivirus engines via VirusTotal API.</p>
+            <span class="btn-cyber px-4 py-1.5 text-sm mt-auto" style="color: var(--green); border-color: rgba(0,255,136,0.35);">Scan File →</span>
+        </a>
+    </div>
+
+    <!-- Recent Activity (last 5 only) -->
+    <div class="cyber-card overflow-hidden">
+        <div class="px-6 py-4 flex items-center justify-between" style="border-bottom: 1px solid var(--border-glow);">
+            <h2 class="text-lg font-semibold text-white">Recent Activity</h2>
+            <a href="{{ url_for('history_page') }}" class="text-sm" style="color: var(--cyan);">View all →</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="cyber-table min-w-full">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Content</th>
+                        <th>Prediction</th>
+                        <th>Risk</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="recent-history">
+                    <tr>
+                        <td colspan="5" class="text-center py-6 italic" style="color: var(--text-muted);">
+                            <span class="security-spinner inline-block mr-2"></span> Loading…
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Chatbot FAB -->
+<div id="chatbot-icon" onclick="toggleChatbot()"
+     class="fixed bottom-6 right-6 w-14 h-14 rounded-full flex items-center justify-center cursor-pointer shadow-lg transition-all duration-300 z-40"
+     style="background: linear-gradient(135deg, var(--purple), #4f46e5); box-shadow: 0 0 20px rgba(124,58,237,0.4);">
+    <i class="fas fa-shield-alt text-white text-xl"></i>
+    <div id="chat-notification" class="hidden absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background: var(--red);">1</div>
+</div>
+
+<!-- Chatbot Window -->
+<div id="chatbot-window" class="hidden fixed bottom-24 right-6 w-96 cyber-card flex flex-col z-50"
+     style="height: 520px; border: 1px solid rgba(124,58,237,0.4); box-shadow: 0 0 40px rgba(124,58,237,0.2);">
+
+    <!-- Header -->
+    <div class="px-4 py-3 rounded-t-xl flex items-center justify-between flex-shrink-0"
+         style="background: linear-gradient(135deg, rgba(124,58,237,0.9), rgba(79,70,229,0.9)); border-bottom: 1px solid rgba(255,255,255,0.1);">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center" style="background: rgba(255,255,255,0.15);">
+                <i class="fas fa-shield-alt text-white text-sm"></i>
+            </div>
+            <div>
+                <div class="text-white font-semibold text-sm">PhishShield AI</div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>
+                    <span class="text-xs" style="color: rgba(255,255,255,0.7);">Online · RAG-powered</span>
+                </div>
+            </div>
+        </div>
+        <div class="flex gap-1.5">
+            <button onclick="clearChat()" title="Clear chat"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition-all"
+                    style="background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8);">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+            <button onclick="toggleChatbot()"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition-all"
+                    style="background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8);">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    <div id="chatbot-body" class="flex-1 p-4 overflow-y-auto space-y-3" style="background: var(--bg-secondary);"></div>
+
+    <!-- Suggested questions -->
+    <div id="suggestions" class="px-3 py-2 flex gap-2 flex-wrap flex-shrink-0" style="background: var(--bg-secondary); border-top: 1px solid var(--border-glow);">
+        <button onclick="askQuestion('What is phishing?')" class="suggestion-chip">What is phishing?</button>
+        <button onclick="askQuestion('Types of phishing attacks')" class="suggestion-chip">Attack types</button>
+        <button onclick="askQuestion('How to detect phishing')" class="suggestion-chip">Detect phishing</button>
+        <button onclick="askQuestion('Password security tips')" class="suggestion-chip">Password tips</button>
+    </div>
+
+    <!-- Input -->
+    <div class="px-3 pb-3 flex-shrink-0" style="background: var(--bg-secondary);">
+        <div class="flex gap-2 items-center p-2 rounded-xl" style="background: rgba(255,255,255,0.04); border: 1px solid var(--border-glow);">
+            <input type="text" id="chatInput" placeholder="Ask about phishing, security, or PhishShield…"
+                   class="flex-1 bg-transparent text-sm outline-none px-1"
+                   style="color: var(--text-primary);"
+                   onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendMessage(); }">
+            <button id="sendBtn" onclick="sendMessage()"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all"
+                    style="background: var(--purple); color: white;">
+                <i class="fas fa-paper-plane text-xs"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+.suggestion-chip {
+    padding: 0.2rem 0.65rem;
+    border-radius: 2rem;
+    font-size: 0.7rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(124,58,237,0.12);
+    color: var(--purple);
+    border: 1px solid rgba(124,58,237,0.25);
+    white-space: nowrap;
+}
+.suggestion-chip:hover {
+    background: rgba(124,58,237,0.25);
+    border-color: var(--purple);
+}
+.chat-msg-bot { animation: fadeInUp 0.2s ease; }
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+
+<script>
+// ── Stats ──
+async function loadStats() {
+    try {
+        const res = await fetch('/get_history');
+        const data = await res.json();
+        document.getElementById('urls-count').textContent   = data.filter(r => r.type === 'url').length;
+        document.getElementById('emails-count').textContent = data.filter(r => r.type === 'email').length;
+        document.getElementById('files-count').textContent  = data.filter(r => r.type === 'file').length;
+
+        const TYPE_ICONS = {
+            url:   { icon: 'fa-link',     color: 'var(--cyan)'   },
+            email: { icon: 'fa-envelope', color: 'var(--purple)' },
+            file:  { icon: 'fa-file',     color: 'var(--green)'  },
+        };
+        const riskMap = { High: 'high', Critical: 'high', Medium: 'medium', Low: 'low' };
+
+        const tbody = document.getElementById('recent-history');
+        const recent = data.slice(0, 5);
+        if (!recent.length) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 italic" style="color:var(--text-muted)">No scans yet. Try a tool above!</td></tr>';
+            return;
+        }
+        tbody.innerHTML = recent.map(r => {
+            const ic = TYPE_ICONS[r.type] || { icon: 'fa-shield-alt', color: 'var(--text-muted)' };
+            const badge = `<span class="risk-badge ${riskMap[r.risk_level] || 'low'}">${r.risk_level || 'N/A'}</span>`;
+            return `<tr>
+                <td><i class="fas ${ic.icon}" style="color:${ic.color}"></i></td>
+                <td class="font-mono text-xs truncate" style="max-width:180px">${r.content}</td>
+                <td class="text-sm">${r.prediction}</td>
+                <td>${badge}</td>
+                <td class="text-xs" style="color:var(--text-muted)">${r.created_at}</td>
+            </tr>`;
+        }).join('');
+    } catch(e) {
+        document.getElementById('recent-history').innerHTML =
+            '<tr><td colspan="5" class="text-center py-4 flash-error text-sm">Failed to load history.</td></tr>';
+    }
+}
+loadStats();
+
+// ── Chatbot ──
+let chatOpen = false;
+
+function now() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatMarkdown(text) {
+    // Bold **text**
+    text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    // Bullet points
+    text = text.replace(/^• (.+)$/gm, '<li class="ml-3">$1</li>');
+    text = text.replace(/(<li[\s\S]*?<\/li>)/g, '<ul class="space-y-1 mt-1">$1</ul>');
+    // Line breaks
+    text = text.replace(/\n/g, '<br>');
+    return text;
+}
+
+function addBotMessage(text) {
+    const body = document.getElementById('chatbot-body');
+    const div = document.createElement('div');
+    div.className = 'chat-msg-bot flex gap-2 items-start';
+    div.innerHTML = `
+        <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5"
+             style="background: rgba(124,58,237,0.2); border: 1px solid rgba(124,58,237,0.3);">
+            <i class="fas fa-shield-alt text-xs" style="color: var(--purple);"></i>
+        </div>
+        <div class="flex-1">
+            <div class="p-3 rounded-xl rounded-tl-none text-sm leading-relaxed"
+                 style="background: var(--bg-card); border: 1px solid var(--border-glow); color: var(--text-primary);">
+                ${formatMarkdown(text)}
+            </div>
+            <div class="text-xs mt-1" style="color: var(--text-muted);">${now()}</div>
+        </div>`;
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+}
+
+function addUserMessage(text) {
+    const body = document.getElementById('chatbot-body');
+    const div = document.createElement('div');
+    div.className = 'flex justify-end';
+    div.innerHTML = `
+        <div class="max-w-xs">
+            <div class="p-3 rounded-xl rounded-tr-none text-sm"
+                 style="background: rgba(124,58,237,0.2); border: 1px solid rgba(124,58,237,0.35); color: var(--text-primary);">
+                ${text}
+            </div>
+            <div class="text-xs mt-1 text-right" style="color: var(--text-muted);">${now()}</div>
+        </div>`;
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+}
+
+function showTyping() {
+    const body = document.getElementById('chatbot-body');
+    const div = document.createElement('div');
+    div.id = 'typing-indicator';
+    div.className = 'flex gap-2 items-center';
+    div.innerHTML = `
+        <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center"
+             style="background: rgba(124,58,237,0.2); border: 1px solid rgba(124,58,237,0.3);">
+            <i class="fas fa-shield-alt text-xs" style="color: var(--purple);"></i>
+        </div>
+        <div class="p-3 rounded-xl rounded-tl-none flex gap-1 items-center"
+             style="background: var(--bg-card); border: 1px solid var(--border-glow);">
+            <span class="w-1.5 h-1.5 rounded-full animate-bounce" style="background: var(--purple); animation-delay: 0ms;"></span>
+            <span class="w-1.5 h-1.5 rounded-full animate-bounce" style="background: var(--purple); animation-delay: 150ms;"></span>
+            <span class="w-1.5 h-1.5 rounded-full animate-bounce" style="background: var(--purple); animation-delay: 300ms;"></span>
+        </div>`;
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+}
+
+function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+}
+
+async function askQuestion(q) {
+    if (!q.trim()) return;
+    document.getElementById('chatInput').value = '';
+    addUserMessage(q);
+    showTyping();
+
+    try {
+        const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: q })
+        });
+        const data = await res.json();
+        removeTyping();
+        addBotMessage(data.reply || "Sorry, I couldn't process that. Please try again.");
+    } catch (err) {
+        removeTyping();
+        addBotMessage("Connection error. Please check your network and try again.");
+    }
+}
+
+function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    askQuestion(text);
+}
+
+function toggleChatbot() {
+    const w = document.getElementById('chatbot-window');
+    chatOpen = !chatOpen;
+    w.classList.toggle('hidden', !chatOpen);
+    document.getElementById('chat-notification').classList.add('hidden');
+
+    if (chatOpen && document.getElementById('chatbot-body').children.length === 0) {
+        // Show welcome message on first open
+        addBotMessage("👋 Hi {{ user.username|title }}! I'm your PhishShield AI assistant, powered by a knowledge retrieval system.\n\nAsk me about phishing attacks, how to stay safe online, or how to use PhishShield's tools.");
+    }
+}
+
+function clearChat() {
+    document.getElementById('chatbot-body').innerHTML = '';
+    addBotMessage("Chat cleared. How can I help you with cybersecurity today?");
+}
+
+// Show notification badge after 3s
+setTimeout(() => {
+    if (!chatOpen) document.getElementById('chat-notification').classList.remove('hidden');
+}, 3000);
+</script>
+{% endblock %}

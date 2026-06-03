@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Login — PhishShield{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center py-16 px-4">
+    <div class="w-full max-w-md">
+
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4"
+                 style="background: linear-gradient(135deg, rgba(124,58,237,0.2), rgba(0,212,255,0.2)); border: 1px solid rgba(0,212,255,0.3);">
+                <span class="text-3xl">🛡️</span>
+            </div>
+            <h1 class="text-2xl font-bold text-white mb-1">Welcome back</h1>
+            <p class="text-sm" style="color: #64748b;">Sign in to your PhishShield account</p>
+        </div>
+
+        <div class="form-container p-8">
+
+            <!-- Tab switcher -->
+            <div class="flex mb-6 p-1 rounded-lg gap-1" style="background: rgba(255,255,255,0.04); border: 1px solid rgba(0,212,255,0.1);">
+                <button id="tab-email" onclick="switchTab('email')"
+                    class="flex-1 py-2 text-sm font-medium rounded-md transition-all duration-200 tab-active">
+                    <i class="fas fa-envelope mr-1.5"></i>Email
+                </button>
+                <button id="tab-phone" onclick="switchTab('phone')"
+                    class="flex-1 py-2 text-sm font-medium rounded-md transition-all duration-200 tab-inactive">
+                    <i class="fas fa-phone mr-1.5"></i>Phone OTP
+                </button>
+            </div>
+
+            <!-- Error -->
+            <div id="auth-error" class="hidden flash-error text-sm mb-5 flex items-center gap-2">
+                <i class="fas fa-exclamation-circle"></i>
+                <span id="auth-error-text"></span>
+            </div>
+
+            <!-- Email/Password form -->
+            <div id="form-email">
+                <div class="space-y-1">
+                    <div class="form-field-group">
+                        <input id="email" type="email" autocomplete="email" required
+                            class="form-input px-4 py-3 text-sm" placeholder=" ">
+                        <label for="email">Email Address</label>
+                    </div>
+                    <div class="form-field-group">
+                        <input id="password" type="password" autocomplete="current-password" required
+                            class="form-input px-4 py-3 text-sm" placeholder=" ">
+                        <label for="password">Password</label>
+                    </div>
+                </div>
+
+                <button onclick="loginWithEmail()"
+                    class="btn-security w-full py-3 mt-5 flex items-center justify-center gap-2">
+                    <i class="fas fa-sign-in-alt"></i> Sign In
+                </button>
+
+                <!-- Divider -->
+                <div class="flex items-center gap-3 my-5">
+                    <div class="flex-1 h-px" style="background: rgba(0,212,255,0.1);"></div>
+                    <span class="text-xs" style="color: #475569;">or continue with</span>
+                    <div class="flex-1 h-px" style="background: rgba(0,212,255,0.1);"></div>
+                </div>
+
+                <!-- Google -->
+                <button onclick="loginWithGoogle()"
+                    class="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200"
+                    style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: #e2e8f0;">
+                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-4 h-4">
+                    Continue with Google
+                </button>
+
+                <p class="mt-5 text-center text-sm" style="color: #64748b;">
+                    No account?
+                    <a href="{{ url_for('signup') }}" class="font-medium" style="color: #00d4ff;">Create one</a>
+                </p>
+            </div>
+
+            <!-- Phone OTP form -->
+            <div id="form-phone" class="hidden">
+                <div id="phone-step-1">
+                    <div class="form-field-group">
+                        <input id="phone-number" type="tel" placeholder=" "
+                            class="form-input px-4 py-3 text-sm">
+                        <label for="phone-number">Phone (e.g. +91XXXXXXXXXX)</label>
+                    </div>
+                    <div id="recaptcha-container" class="mt-3 mb-1"></div>
+                    <button onclick="sendPhoneOTP()"
+                        class="btn-security w-full py-3 mt-3 flex items-center justify-center gap-2">
+                        <i class="fas fa-paper-plane"></i> Send OTP
+                    </button>
+                </div>
+                <div id="phone-step-2" class="hidden">
+                    <p class="text-sm mb-4" style="color: #64748b;">Enter the 6-digit code sent to your phone.</p>
+                    <div class="form-field-group">
+                        <input id="otp-code" type="text" maxlength="6" placeholder=" "
+                            class="form-input px-4 py-3 text-sm tracking-widest text-center text-xl">
+                        <label for="otp-code">Verification Code</label>
+                    </div>
+                    <button onclick="verifyPhoneOTP()"
+                        class="btn-security w-full py-3 mt-3 flex items-center justify-center gap-2">
+                        <i class="fas fa-check-circle"></i> Verify & Login
+                    </button>
+                    <button onclick="resetPhoneStep()"
+                        class="w-full mt-2 text-sm py-2 transition-colors"
+                        style="color: #475569;">
+                        ← Change number
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Security note -->
+        <p class="text-center text-xs mt-4" style="color: #334155;">
+            <i class="fas fa-lock mr-1"></i>
+            Secured with Firebase Authentication &amp; end-to-end encryption
+        </p>
+    </div>
+</div>
+
+<style>
+.tab-active {
+    background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(0,212,255,0.2));
+    color: #00d4ff;
+    border: 1px solid rgba(0,212,255,0.25);
+}
+.tab-inactive { color: #64748b; }
+.tab-inactive:hover { color: #94a3b8; }
+</style>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, RecaptchaVerifier, signInWithPhoneNumber, GoogleAuthProvider, signInWithPopup }
+        from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "{{ firebase_api_key }}",
+        authDomain: "{{ firebase_auth_domain }}",
+        projectId: "{{ firebase_project_id }}",
+        appId: "{{ firebase_app_id }}"
+    };
+
+    const fbApp = initializeApp(firebaseConfig);
+    const auth = getAuth(fbApp);
+    auth.languageCode = 'en';
+    let confirmationResult = null;
+
+    function showError(msg) {
+        const el = document.getElementById('auth-error');
+        document.getElementById('auth-error-text').textContent = msg;
+        el.classList.remove('hidden');
+    }
+
+    async function sendToFlask(user) {
+        // Force-refresh ensures we always get a fresh token (avoids clock-skew expiry)
+        const idToken = await user.getIdToken(true);
+        const res = await fetch('/auth/firebase-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken })
+        });
+        const data = await res.json();
+        if (data.success) window.location.href = data.redirect;
+        else showError(data.error || 'Login failed');
+    }
+
+    window.switchTab = function(tab) {
+        document.getElementById('form-email').classList.toggle('hidden', tab !== 'email');
+        document.getElementById('form-phone').classList.toggle('hidden', tab !== 'phone');
+        document.getElementById('tab-email').className = 'flex-1 py-2 text-sm font-medium rounded-md transition-all duration-200 ' + (tab === 'email' ? 'tab-active' : 'tab-inactive');
+        document.getElementById('tab-phone').className = 'flex-1 py-2 text-sm font-medium rounded-md transition-all duration-200 ' + (tab === 'phone' ? 'tab-active' : 'tab-inactive');
+        document.getElementById('auth-error').classList.add('hidden');
+    };
+
+    window.loginWithEmail = async function() {
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        if (!email || !password) return showError('Please fill in all fields');
+
+        try {
+            const cred = await signInWithEmailAndPassword(auth, email, password);
+            await sendToFlask(cred.user);
+        } catch(e) { showError(e.message.replace('Firebase: ', '')); }
+    };
+
+    window.sendPhoneOTP = async function() {
+        const phone = document.getElementById('phone-number').value.trim();
+        if (!phone) return showError('Enter a phone number');
+        try {
+            if (!window._recaptchaVerifier)
+                window._recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'normal' });
+            confirmationResult = await signInWithPhoneNumber(auth, phone, window._recaptchaVerifier);
+            document.getElementById('phone-step-1').classList.add('hidden');
+            document.getElementById('phone-step-2').classList.remove('hidden');
+            document.getElementById('auth-error').classList.add('hidden');
+        } catch(e) { showError(e.message.replace('Firebase: ', '')); }
+    };
+
+    window.verifyPhoneOTP = async function() {
+        const code = document.getElementById('otp-code').value.trim();
+        if (!code) return showError('Enter the OTP code');
+        try {
+            const cred = await confirmationResult.confirm(code);
+            await sendToFlask(cred.user);
+        } catch(e) { showError(e.message.replace('Firebase: ', '')); }
+    };
+
+    window.resetPhoneStep = function() {
+        document.getElementById('phone-step-1').classList.remove('hidden');
+        document.getElementById('phone-step-2').classList.add('hidden');
+        confirmationResult = null;
+    };
+
+    window.loginWithGoogle = async function() {
+        try {
+            const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+            await sendToFlask(cred.user);
+        } catch(e) {
+            if (e.code !== 'auth/popup-closed-by-user')
+                showError(e.message.replace('Firebase: ', ''));
+        }
+    };
+</script>
+{% endblock %}

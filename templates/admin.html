@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+    <div class="px-4 py-6 sm:px-0">
+        <h1 class="text-3xl font-bold text-white mb-6"><span class="gradient-text">Admin Panel</span></h1>
+        
+        <!-- Quick Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="stat-card">
+                <div class="flex items-center">
+                    <div class="stat-icon bg-cyan-dim">
+                        <i class="fas fa-users" style="color: var(--cyan);"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="stat-label">Total Users</p>
+                        <p class="stat-value">{{ users|length }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="flex items-center">
+                    <div class="stat-icon bg-green-dim">
+                        <i class="fas fa-chart-bar" style="color: var(--green);"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="stat-label">Total Analyses</p>
+                        <p class="stat-value">{{ history|length }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="flex items-center">
+                    <div class="stat-icon bg-red-dim">
+                        <i class="fas fa-exclamation-triangle" style="color: var(--red);"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="stat-label">High Risk Items</p>
+                        <p class="stat-value">
+                            {{ history|selectattr("risk_level", "equalto", "High")|list|length }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Users Section -->
+        <div class="cyber-card shadow rounded-lg mb-8">
+            <div class="px-4 py-5 sm:p-6">
+                <h2 class="text-xl font-semibold mb-4 text-white">Registered Users</h2>
+                <div class="overflow-x-auto">
+                    <table class="cyber-table min-w-full divide-y divide-gray-200">
+                        <thead style="background: rgba(0,212,255,0.05);">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Email</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Admin</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Registration Date</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y" style="border-color: rgba(0,212,255,0.05);">
+                            {% for user in users %}
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-white">{{ user.email }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                    {% if user.is_admin %}
+                                    <span class="risk-badge low">
+                                        Admin
+                                    </span>
+                                    {% else %}
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full" style="background: rgba(255,255,255,0.1); color: var(--text-muted);">
+                                        User
+                                    </span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm" style="color: var(--text-muted);">
+                                    {{ user.created_at.strftime('%Y-%m-%d %H:%M') if user.created_at else 'N/A' }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analysis History Section -->
+        <div class="cyber-card shadow rounded-lg">
+            <div class="px-4 py-5 sm:p-6">
+                <h2 class="text-xl font-semibold mb-4 text-white">All Analysis History</h2>
+                <div class="overflow-x-auto">
+                    <table class="cyber-table min-w-full divide-y divide-gray-200">
+                        <thead style="background: rgba(0,212,255,0.05);">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">User</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Type</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Content</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Prediction</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Score</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Risk Level</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: var(--cyan);">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y" style="border-color: rgba(0,212,255,0.05);">
+                            {% for analysis in history %}
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-white">
+                                    {{ analysis.user_email if analysis.user_email else 'Anonymous' }}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-white">{{ analysis.type }}</td>
+                                <td class="px-6 py-4 text-sm text-white max-w-xs truncate" title="{{ analysis.content }}">
+                                    {{ analysis.content }}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-white">{{ analysis.prediction }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-white">{{ analysis.score }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                    <span class="risk-badge {% if analysis.risk_level == 'High' %}high{% elif analysis.risk_level == 'Medium' %}unknown{% else %}low{% endif %}">
+                                        {{ analysis.risk_level }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm" style="color: var(--text-muted);">{{ analysis.created_at }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

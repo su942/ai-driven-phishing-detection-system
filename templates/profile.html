@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+
+{% block title %}Profile Settings - PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-white">Profile Settings</h1>
+        <p class="mt-2" style="color: var(--text-muted);">Manage your account information and security settings</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left Column - Profile Picture -->
+        <div class="lg:col-span-1">
+            <div class="cyber-card rounded-xl shadow-sm p-6" style="border: 1px solid var(--border-glow);">
+                <div class="text-center">
+                    <div class="relative inline-block">
+                        <div class="w-32 h-32 rounded-full bg-gradient-to-r from-indigo-400 to-purple-500 flex items-center justify-center mx-auto mb-4 overflow-hidden border-4 border-white shadow-lg">
+                            {% if user.profile_picture %}
+                                <img src="{{ url_for('serve_profile_picture', filename=user.profile_picture) }}" 
+                                    class="w-full h-full object-cover rounded-full"
+                                    alt="Profile Picture"
+                                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                <div class="w-full h-full bg-indigo-500 rounded-full flex items-center justify-center hidden">
+                                    <i class="fas fa-user text-white text-4xl"></i>
+                                </div>
+                            {% else %}
+                                <div class="w-full h-full bg-indigo-500 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-user text-white text-4xl"></i>
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <!-- Profile Picture Upload Form -->
+                        <form id="profile-picture-form" action="{{ url_for('upload_profile_picture') }}" method="POST" enctype="multipart/form-data" class="mt-4">
+                            <input type="file" id="profile-picture-input" name="profile_picture" accept="image/*" class="hidden" onchange="handleProfilePictureUpload(this)">
+                            <button type="button" onclick="document.getElementById('profile-picture-input').click()" 
+                                    class="btn-security w-full px-4 py-2 rounded-lg transition-colors font-medium">
+                                <i class="fas fa-camera mr-2"></i>Change Photo
+                            </button>
+                        </form>
+                        
+                        <!-- Remove Photo Button -->
+                        {% if user.profile_picture %}
+                        <form action="{{ url_for('remove_profile_picture') }}" method="POST" class="mt-2">
+                            <button type="submit" 
+                                    class="w-full px-4 py-2 rounded-lg transition-colors font-medium text-white" style="background: var(--red);">
+                                <i class="fas fa-trash mr-2"></i>Remove Photo
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mt-6 space-y-3">
+                        <div class="flex items-center justify-between p-3 rounded-lg" style="background: rgba(0,255,136,0.1); border: 1px solid rgba(0,255,136,0.3);">
+                            <span class="text-sm font-medium" style="color: var(--green);">Email Verified</span>
+                            {% if user.email_verified %}
+                                <i class="fas fa-check-circle" style="color: var(--green);"></i>
+                            {% else %}
+                                <i class="fas fa-times-circle" style="color: var(--red);"></i>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="flex items-center justify-between p-3 rounded-lg" style="background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.3);">
+                            <span class="text-sm font-medium" style="color: var(--cyan);">Member Since</span>
+                            <span class="text-sm" style="color: var(--cyan);">{{ user.created_at.strftime('%b %Y') }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column - Profile Form -->
+        <div class="lg:col-span-2">
+            <div class="space-y-6">
+                <!-- Personal Information -->
+                <div class="cyber-card rounded-xl shadow-sm p-6" style="border: 1px solid var(--border-glow);">
+                    <h2 class="text-xl font-semibold text-white mb-6">Personal Information</h2>
+                    
+                    <form action="{{ url_for('update_profile') }}" method="POST" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label for="email" class="block text-sm font-medium mb-2 text-white">
+                                    Email Address
+                                </label>
+                                <input type="email" id="email" name="email" value="{{ user.email }}" 
+                                       class="form-input w-full px-4 py-3 rounded-lg transition-colors">
+                            </div>
+                            
+                            <div>
+                                <label for="phone" class="block text-sm font-medium mb-2 text-white">
+                                    Phone Number
+                                </label>
+                                <input type="tel" id="phone" name="phone" value="{{ user.phone or '' }}" 
+                                       class="form-input w-full px-4 py-3 rounded-lg transition-colors"
+                                       placeholder="+1 (555) 123-4567">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="company" class="block text-sm font-medium mb-2 text-white">
+                                Company/Organization
+                            </label>
+                            <input type="text" id="company" name="company" value="{{ user.company or '' }}" 
+                                   class="form-input w-full px-4 py-3 rounded-lg transition-colors"
+                                   placeholder="Your company name">
+                        </div>
+                        
+                        <div class="flex justify-end pt-4">
+                            <button type="submit" 
+                                    class="btn-security px-6 py-3 rounded-lg transition-colors font-medium">
+                                Update Information
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Security Settings -->
+                <div class="cyber-card rounded-xl shadow-sm p-6" style="border: 1px solid var(--border-glow);">
+                    <h2 class="text-xl font-semibold text-white mb-6">Security Settings</h2>
+                    
+                    <form action="{{ url_for('update_profile') }}" method="POST" class="space-y-6">
+                        <div>
+                            <label for="current_password" class="block text-sm font-medium mb-2 text-white">
+                                Current Password
+                            </label>
+                            <input type="password" id="current_password" name="current_password" 
+                                   class="form-input w-full px-4 py-3 rounded-lg transition-colors"
+                                   placeholder="Enter current password">
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label for="new_password" class="block text-sm font-medium mb-2 text-white">
+                                    New Password
+                                </label>
+                                <input type="password" id="new_password" name="new_password" 
+                                       class="form-input w-full px-4 py-3 rounded-lg transition-colors"
+                                       placeholder="Enter new password">
+                            </div>
+                            
+                            <div>
+                                <label for="confirm_new_password" class="block text-sm font-medium mb-2 text-white">
+                                    Confirm New Password
+                                </label>
+                                <input type="password" id="confirm_new_password" name="confirm_new_password" 
+                                       class="form-input w-full px-4 py-3 rounded-lg transition-colors"
+                                       placeholder="Confirm new password">
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center p-4 rounded-lg" style="background: rgba(255,211,42,0.1); border: 1px solid rgba(255,211,42,0.3);">
+                            <i class="fas fa-exclamation-triangle mr-3" style="color: var(--yellow);"></i>
+                            <p class="text-sm" style="color: var(--yellow);">
+                                Password must be at least 6 characters long. Leave blank if you don't want to change your password.
+                            </p>
+                        </div>
+                        
+                        <div class="flex justify-end pt-4">
+                            <button type="submit" 
+                                    class="btn-security px-6 py-3 rounded-lg transition-colors font-medium">
+                                Update Password
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Account Security -->
+                <div class="cyber-card rounded-xl shadow-sm p-6" style="border: 1px solid var(--border-glow);">
+                    <h2 class="text-xl font-semibold text-white mb-6">Account Security</h2>
+                    
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between p-4 rounded-lg" style="border: 1px solid var(--border-glow);">
+                            <div>
+                                <h3 class="font-medium text-white">Two-Factor Authentication</h3>
+                                <p class="text-sm" style="color: var(--text-muted);">Enhanced security with email verification</p>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="px-3 py-1 text-sm font-medium rounded-full" style="background: rgba(0,255,136,0.2); color: var(--green);">
+                                    Active
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between p-4 rounded-lg" style="border: 1px solid var(--border-glow);">
+                            <div>
+                                <h3 class="font-medium text-white">Login Sessions</h3>
+                                <p class="text-sm" style="color: var(--text-muted);">Manage your active sessions</p>
+                            </div>
+                            <button class="text-sm font-medium" style="color: var(--cyan);">
+                                View Sessions
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Password confirmation validation
+    const newPassword = document.getElementById('new_password');
+    const confirmNewPassword = document.getElementById('confirm_new_password');
+    
+    function validatePasswords() {
+        if (newPassword.value && confirmNewPassword.value) {
+            if (newPassword.value !== confirmNewPassword.value) {
+                confirmNewPassword.classList.add('border-red-500');
+            } else {
+                confirmNewPassword.classList.remove('border-red-500');
+            }
+        }
+    }
+    
+    newPassword.addEventListener('input', validatePasswords);
+    confirmNewPassword.addEventListener('input', validatePasswords);
+    
+    // Profile picture upload handling
+    function handleProfilePictureUpload(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            
+            // Validate file type
+            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+            if (!allowedTypes.includes(file.type)) {
+                alert('Please select a valid image file (JPEG, PNG, GIF, or WebP).');
+                return;
+            }
+            
+            // Validate file size (max 5MB)
+            const maxSize = 5 * 1024 * 1024; // 5MB in bytes
+            if (file.size > maxSize) {
+                alert('File size must be less than 5MB.');
+                return;
+            }
+            
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const previewContainer = input.closest('.relative').querySelector('.w-32');
+                const img = previewContainer.querySelector('img');
+                const fallback = previewContainer.querySelector('.bg-indigo-500');
+                
+                if (img) {
+                    img.src = e.target.result;
+                    img.style.display = 'block';
+                } else {
+                    // Create new image element
+                    const newImg = document.createElement('img');
+                    newImg.src = e.target.result;
+                    newImg.className = 'w-full h-full object-cover rounded-full';
+                    newImg.alt = 'Profile Preview';
+                    newImg.onerror = function() {
+                        this.style.display = 'none';
+                        if (fallback) {
+                            fallback.style.display = 'flex';
+                        }
+                    };
+                    
+                    if (fallback) {
+                        fallback.style.display = 'none';
+                    }
+                    previewContainer.prepend(newImg);
+                }
+            };
+            reader.readAsDataURL(file);
+            
+            // Show upload progress and submit form
+            const button = input.closest('form').querySelector('button');
+            const originalText = button.innerHTML;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Uploading...';
+            button.disabled = true;
+            
+            // Submit the form
+            document.getElementById('profile-picture-form').submit();
+        }
+    }
+    
+    // Check if profile picture exists and is accessible
+    document.addEventListener('DOMContentLoaded', function() {
+        const profileImg = document.querySelector('.w-32 img');
+        if (profileImg) {
+            profileImg.onerror = function() {
+                this.style.display = 'none';
+                const fallback = this.nextElementSibling;
+                if (fallback && fallback.classList.contains('bg-indigo-500')) {
+                    fallback.style.display = 'flex';
+                }
+            };
+        }
+    });
+</script>
+{% endblock %}

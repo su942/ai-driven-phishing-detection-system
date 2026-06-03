@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Login - PhishShield{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-indigo-50 to-purple-50">
+    <div class="max-w-md w-full space-y-8">
+        <div class="bg-white p-8 rounded-2xl shadow-lg border border-gray-100">
+            <div class="text-center">
+                <div class="flex justify-center mb-6">
+                    <div class="w-16 h-16 bg-gradient-to-r from-green-500 to-emerald-600 rounded-full flex items-center justify-center">
+                        <i class="fas fa-user-shield text-white text-2xl"></i>
+                    </div>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-900 mb-2">Secure Login</h2>
+                <p class="text-gray-600 mb-6">
+                    For your security, we've sent a verification code to:<br>
+                    <span class="font-semibold text-indigo-600">{{ email }}</span>
+                </p>
+            </div>
+
+            <form class="mt-8 space-y-6" action="{{ url_for('verify_login_otp') }}" method="POST">
+                <div class="space-y-4">
+                    <div>
+                        <label for="otp" class="block text-sm font-medium text-gray-700 mb-2">
+                            Enter Verification Code
+                        </label>
+                        <input id="otp" name="otp" type="text" maxlength="6" required 
+                               class="appearance-none relative block w-full px-3 py-4 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-center text-xl font-mono tracking-widest"
+                               placeholder="000000" autocomplete="one-time-code">
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <button type="submit" 
+                            class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-xl text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-all duration-200">
+                        <span class="absolute left-0 inset-y-0 flex items-center pl-3">
+                            <i class="fas fa-sign-in-alt text-green-300 group-hover:text-green-200"></i>
+                        </span>
+                        Verify & Login
+                    </button>
+                </div>
+
+                <div class="text-center">
+                    <p class="text-sm text-gray-600">
+                        Didn't receive the code? 
+                        <a href="{{ url_for('resend_otp') }}" class="font-medium text-indigo-600 hover:text-indigo-500 transition-colors">
+                            Resend Code
+                        </a>
+                    </p>
+                </div>
+            </form>
+
+            <!-- Security Tips -->
+            <div class="mt-8 p-4 bg-green-50 rounded-lg border border-green-200">
+                <div class="flex items-start">
+                    <i class="fas fa-lock text-green-500 mt-1 mr-3"></i>
+                    <div>
+                        <h4 class="text-sm font-semibold text-green-800 mb-1">Enhanced Security</h4>
+                        <p class="text-xs text-green-700">
+                            Two-factor authentication helps protect your account from unauthorized access. 
+                            This code expires in 10 minutes.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Auto-focus OTP input
+    document.getElementById('otp').focus();
+    
+    // Auto-submit when 6 digits are entered
+    const otpInput = document.getElementById('otp');
+    otpInput.addEventListener('input', function(e) {
+        if (this.value.length === 6) {
+            this.form.submit();
+        }
+    });
+</script>
+{% endblock %}

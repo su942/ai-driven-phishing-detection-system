@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}Threat Intelligence — PhishShield{% endblock %}
+
+{% block content %}
+<!-- Chart.js + Leaflet -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+#threat-map .leaflet-tile { filter: brightness(0.25) saturate(0.4) hue-rotate(180deg); }
+#threat-map .leaflet-container { background: #050b18; }
+.pulse-dot { animation: pulseDot 2s ease-out infinite; }
+@keyframes pulseDot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+.live-badge { animation: livePulse 2s ease-in-out infinite; }
+@keyframes livePulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+.threat-row:hover { background: rgba(0,212,255,0.03) !important; }
+.stat-trend-up   { color: #ff4757; }
+.stat-trend-down { color: #00ff88; }
+</style>
+
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="flex items-start justify-between mb-8 flex-wrap gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+                <i class="fas fa-satellite-dish" style="color:var(--cyan)"></i>
+                <span class="gradient-text">Threat Intelligence</span>
+            </h1>
+            <p class="mt-1 text-sm" style="color:var(--text-muted)">Real-time phishing activity monitored across the platform</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold live-badge"
+                 style="background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.25); color:#00ff88;">
+                <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span> LIVE
+            </div>
+            <span id="last-updated" class="text-xs" style="color:var(--text-muted)">Updating…</span>
+        </div>
+    </div>
+
+    <!-- KPI Stats Row -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8" id="stats-grid">
+        <div class="cyber-card p-5">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,212,255,0.1); border:1px solid rgba(0,212,255,0.2);">
+                    <i class="fas fa-radar text-sm" style="color:var(--cyan)"></i>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(0,212,255,0.08); color:var(--cyan)">Total</span>
+            </div>
+            <div id="stat-total-scans" class="text-3xl font-black text-white mb-1">—</div>
+            <div class="text-xs uppercase tracking-widest" style="color:var(--text-muted)">Total Scans</div>
+            <div class="mt-2 h-0.5 rounded-full" style="background:linear-gradient(90deg,var(--cyan),transparent)"></div>
+        </div>
+        <div class="cyber-card p-5">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(255,71,87,0.1); border:1px solid rgba(255,71,87,0.2);">
+                    <i class="fas fa-skull-crossbones text-sm" style="color:var(--red)"></i>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(255,71,87,0.08); color:var(--red)">Threats</span>
+            </div>
+            <div id="stat-total-threats" class="text-3xl font-black text-white mb-1">—</div>
+            <div class="text-xs uppercase tracking-widest" style="color:var(--text-muted)">Threats Detected</div>
+            <div class="mt-2 h-0.5 rounded-full" style="background:linear-gradient(90deg,var(--red),transparent)"></div>
+        </div>
+        <div class="cyber-card p-5">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(255,211,42,0.1); border:1px solid rgba(255,211,42,0.2);">
+                    <i class="fas fa-clock text-sm" style="color:var(--yellow)"></i>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(255,211,42,0.08); color:var(--yellow)">24h</span>
+            </div>
+            <div id="stat-threats-24h" class="text-3xl font-black text-white mb-1">—</div>
+            <div class="text-xs uppercase tracking-widest" style="color:var(--text-muted)">Last 24 Hours</div>
+            <div class="mt-2 h-0.5 rounded-full" style="background:linear-gradient(90deg,var(--yellow),transparent)"></div>
+        </div>
+        <div class="cyber-card p-5">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(124,58,237,0.1); border:1px solid rgba(124,58,237,0.2);">
+                    <i class="fas fa-crosshairs text-sm" style="color:var(--purple)"></i>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(124,58,237,0.08); color:#a78bfa">Top</span>
+            </div>
+            <div id="stat-top-domain" class="text-sm font-bold text-white mb-1 truncate">—</div>
+            <div class="text-xs uppercase tracking-widest" style="color:var(--text-muted)">Most Targeted Domain</div>
+            <div class="mt-2 h-0.5 rounded-full" style="background:linear-gradient(90deg,var(--purple),transparent)"></div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Daily trend (wider) -->
+        <div class="cyber-card p-6 lg:col-span-2">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                    <i class="fas fa-chart-line" style="color:var(--cyan)"></i> Daily Threat Trend
+                </h3>
+                <span class="text-xs" style="color:var(--text-muted)">Last 30 days</span>
+            </div>
+            <canvas id="chart-daily" height="140"></canvas>
+        </div>
+        <!-- By type (donut) -->
+        <div class="cyber-card p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                    <i class="fas fa-chart-pie" style="color:#a78bfa"></i> By Type
+                </h3>
+            </div>
+            <canvas id="chart-by-type" height="160"></canvas>
+            <div class="flex justify-around mt-4 text-xs" style="color:var(--text-muted)">
+                <span><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:#00d4ff"></span>URL</span>
+                <span><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:#7c3aed"></span>Email</span>
+                <span><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:#00ff88"></span>File</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Feed + Campaigns -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+
+        <!-- Live threat feed -->
+        <div class="cyber-card p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                    <i class="fas fa-bolt" style="color:var(--red)"></i> Live Threat Feed
+                    <span class="live-badge text-xs px-2 py-0.5 rounded-full ml-1" style="background:rgba(255,71,87,0.1); color:var(--red); border:1px solid rgba(255,71,87,0.2);">LIVE</span>
+                </h3>
+                <button onclick="loadRecentThreats()" class="text-xs" style="color:var(--cyan)">
+                    <i class="fas fa-sync-alt mr-1"></i>Refresh
+                </button>
+            </div>
+            <div id="feed-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                <div class="text-xs italic text-center py-4" style="color:var(--text-muted)">Loading…</div>
+            </div>
+        </div>
+
+        <!-- Trending campaigns -->
+        <div class="cyber-card p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                    <i class="fas fa-fire" style="color:#ffa500"></i> Active Campaigns
+                </h3>
+            </div>
+            <div id="campaigns-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                <div class="text-xs italic text-center py-4" style="color:var(--text-muted)">Loading…</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Domains + Map -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Top targeted domains bar chart -->
+        <div class="cyber-card p-6">
+            <h3 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                <i class="fas fa-crosshairs" style="color:var(--red)"></i> Top Targeted Domains
+            </h3>
+            <div id="top-domains-list" class="space-y-3">
+                <div class="text-xs italic" style="color:var(--text-muted)">Loading…</div>
+            </div>
+        </div>
+        <!-- Map -->
+        <div class="cyber-card p-6 lg:col-span-2">
+            <h3 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                <i class="fas fa-globe" style="color:var(--cyan)"></i> Geographic Threat Map
+            </h3>
+            <div id="threat-map" class="w-full rounded-xl overflow-hidden" style="height:280px; background:var(--bg-secondary);">
+                <div class="flex items-center justify-center h-full text-xs italic" style="color:var(--text-muted)">Map loading…</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin user breakdown -->
+    <div id="stats-by-user-section" class="hidden cyber-card p-6 mb-8">
+        <h3 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
+            <i class="fas fa-users" style="color:var(--cyan)"></i> Breakdown by User
+        </h3>
+        <div class="overflow-x-auto">
+            <table class="cyber-table w-full text-sm">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Threats</th>
+                        <th>Activity</th>
+                    </tr>
+                </thead>
+                <tbody id="stats-by-user-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+Chart.defaults.color = 'rgba(148,163,184,0.7)';
+Chart.defaults.borderColor = 'rgba(0,212,255,0.06)';
+
+function updateTimestamp() {
+    document.getElementById('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+}
+
+function riskBadge(level) {
+    const map = {
+        'Critical': 'background:rgba(255,71,87,0.15);color:#ff4757;border:1px solid rgba(255,71,87,0.3)',
+        'High':     'background:rgba(255,100,0,0.15);color:#ff6400;border:1px solid rgba(255,100,0,0.3)',
+        'Medium':   'background:rgba(255,211,42,0.15);color:#ffd32a;border:1px solid rgba(255,211,42,0.3)',
+        'Low':      'background:rgba(0,255,136,0.15);color:#00ff88;border:1px solid rgba(0,255,136,0.3)',
+    };
+    const s = map[level] || 'background:rgba(255,255,255,0.05);color:#94a3b8;border:1px solid rgba(255,255,255,0.1)';
+    return `<span class="px-2 py-0.5 rounded text-xs font-semibold whitespace-nowrap" style="${s}">${level||'Unknown'}</span>`;
+}
+
+// ── Stats ──
+async function loadThreatStats() {
+    try {
+        const data = await fetch('/api/threat-stats').then(r => r.json());
+        document.getElementById('stat-total-scans').textContent = (data.total_scans ?? 0).toLocaleString();
+        document.getElementById('stat-total-threats').textContent = (data.total_threats ?? 0).toLocaleString();
+        document.getElementById('stat-threats-24h').textContent = (data.threats_24h ?? 0).toLocaleString();
+
+        if (data.top_domains && data.top_domains.length > 0) {
+            document.getElementById('stat-top-domain').textContent = data.top_domains[0].domain;
+
+            const maxCount = data.top_domains[0].count || 1;
+            document.getElementById('top-domains-list').innerHTML = data.top_domains.slice(0, 6).map((d, i) => `
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-mono truncate" style="color:var(--text-primary); max-width:160px">${d.domain}</span>
+                        <span style="color:var(--red)">${d.count}</span>
+                    </div>
+                    <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,71,87,0.08);">
+                        <div class="h-full rounded-full" style="width:${(d.count/maxCount)*100}%; background:${i===0?'#ff4757':i===1?'#ffa500':'#ffd32a'}; transition:width 1s ease;"></div>
+                    </div>
+                </div>`).join('');
+        }
+
+        if (data.by_user && Object.keys(data.by_user).length > 0) {
+            const maxU = Math.max(...Object.values(data.by_user));
+            document.getElementById('stats-by-user-body').innerHTML = Object.entries(data.by_user)
+                .sort((a,b) => b[1]-a[1])
+                .map(([uid, count]) => `
+                    <tr>
+                        <td class="font-mono text-xs" style="color:var(--text-primary)">${uid}</td>
+                        <td style="color:var(--red)">${count}</td>
+                        <td style="width:120px">
+                            <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,71,87,0.08);">
+                                <div class="h-full rounded-full" style="width:${(count/maxU)*100}%; background:var(--red);"></div>
+                            </div>
+                        </td>
+                    </tr>`).join('');
+            document.getElementById('stats-by-user-section').classList.remove('hidden');
+        }
+        updateTimestamp();
+    } catch(e) { console.error('Stats error:', e); }
+}
+
+// ── Charts ──
+let chartDaily = null, chartByType = null;
+async function loadThreatTrends() {
+    try {
+        const data = await fetch('/api/threat-trends').then(r => r.json());
+
+        const ctxD = document.getElementById('chart-daily').getContext('2d');
+        if (chartDaily) chartDaily.destroy();
+        chartDaily = new Chart(ctxD, {
+            type: 'line',
+            data: {
+                labels: data.daily.map(d => d.date),
+                datasets: [{
+                    label: 'Threats',
+                    data: data.daily.map(d => d.count),
+                    borderColor: '#00d4ff',
+                    backgroundColor: 'rgba(0,212,255,0.06)',
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    pointBackgroundColor: '#00d4ff',
+                    pointHoverRadius: 5,
+                    fill: true,
+                    tension: 0.4,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(10,22,45,0.95)', borderColor: 'rgba(0,212,255,0.2)', borderWidth: 1 } },
+                scales: {
+                    x: { ticks: { maxTicksLimit: 8, maxRotation: 0 }, grid: { color: 'rgba(0,212,255,0.04)' } },
+                    y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,212,255,0.04)' } }
+                }
+            }
+        });
+
+        const ctxT = document.getElementById('chart-by-type').getContext('2d');
+        if (chartByType) chartByType.destroy();
+        chartByType = new Chart(ctxT, {
+            type: 'doughnut',
+            data: {
+                labels: ['URL', 'Email', 'File'],
+                datasets: [{
+                    data: [data.by_type.url, data.by_type.email, data.by_type.file],
+                    backgroundColor: ['rgba(0,212,255,0.7)', 'rgba(124,58,237,0.7)', 'rgba(0,255,136,0.7)'],
+                    borderColor: ['#00d4ff', '#7c3aed', '#00ff88'],
+                    borderWidth: 2,
+                    hoverOffset: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                cutout: '65%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { backgroundColor: 'rgba(10,22,45,0.95)', borderColor: 'rgba(0,212,255,0.2)', borderWidth: 1 }
+                }
+            }
+        });
+    } catch(e) { console.error('Trends error:', e); }
+}
+
+// ── Live Feed ──
+const TYPE_META = {
+    url:   { icon: 'fa-link',     color: 'var(--cyan)',   label: 'URL'   },
+    email: { icon: 'fa-envelope', color: '#a78bfa',       label: 'Email' },
+    file:  { icon: 'fa-file',     color: 'var(--green)',  label: 'File'  },
+};
+
+async function loadRecentThreats() {
+    try {
+        const threats = await fetch('/api/recent-threats').then(r => r.json());
+        const list = document.getElementById('feed-list');
+        if (!threats || threats.length === 0) {
+            list.innerHTML = '<div class="text-xs italic text-center py-4" style="color:var(--text-muted)">No high-risk threats yet.</div>';
+            return;
+        }
+        list.innerHTML = threats.map((t, i) => {
+            const m = TYPE_META[t.type] || { icon: 'fa-shield-alt', color: 'var(--text-muted)', label: t.type };
+            const score = t.score != null ? (parseFloat(t.score)*100).toFixed(0) : '?';
+            return `
+            <div class="threat-row flex items-center gap-3 p-2.5 rounded-lg cursor-pointer transition-all"
+                 style="border:1px solid rgba(0,212,255,0.06);"
+                 onclick="this.nextElementSibling.classList.toggle('hidden')">
+                <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                     style="background:${m.color}18; border:1px solid ${m.color}30;">
+                    <i class="fas ${m.icon} text-xs" style="color:${m.color}"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-mono truncate text-white">${t.content}</p>
+                    <p class="text-xs mt-0.5" style="color:var(--text-muted)">${t.created_at}</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    ${riskBadge(t.risk_level)}
+                    <span class="text-xs font-bold" style="color:${parseInt(score)>70?'#ff4757':parseInt(score)>40?'#ffd32a':'#00ff88'}">${score}</span>
+                </div>
+            </div>
+            <div class="hidden mb-2 p-3 rounded-lg text-xs" style="background:var(--bg-secondary); border:1px solid rgba(0,212,255,0.08); color:var(--text-muted)">
+                <span class="font-semibold text-white">Full: </span><span class="font-mono break-all">${t.full_content}</span>
+            </div>`;
+        }).join('');
+        updateTimestamp();
+    } catch(e) { console.error('Feed error:', e); }
+}
+
+// ── Campaigns ──
+async function loadTrendingCampaigns() {
+    try {
+        const campaigns = await fetch('/api/trending-campaigns').then(r => r.json());
+        const list = document.getElementById('campaigns-list');
+        if (!campaigns || campaigns.length === 0) {
+            list.innerHTML = '<div class="text-xs italic text-center py-4" style="color:var(--text-muted)">No active campaigns.</div>';
+            return;
+        }
+        list.innerHTML = campaigns.map(c => `
+            <div class="p-3 rounded-lg" style="background:rgba(255,71,87,0.04); border:1px solid rgba(255,71,87,0.1);">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-mono text-xs font-semibold" style="color:var(--cyan)">${c.domain}</span>
+                    ${riskBadge(c.dominant_risk_level)}
+                </div>
+                <div class="flex items-center gap-4 text-xs" style="color:var(--text-muted)">
+                    <span><i class="fas fa-exclamation-triangle mr-1" style="color:var(--red)"></i>${c.count} detections</span>
+                    <span><i class="fas fa-calendar mr-1"></i>${c.first_seen}</span>
+                    <span><i class="fas fa-clock mr-1"></i>${c.last_seen}</span>
+                </div>
+            </div>`).join('');
+    } catch(e) { console.error('Campaigns error:', e); }
+}
+
+// ── Map ──
+let threatMap = null;
+async function loadThreatMap() {
+    try {
+        const locations = await fetch('/api/threat-map').then(r => r.json());
+        document.getElementById('threat-map').innerHTML = '';
+        if (!threatMap) {
+            threatMap = L.map('threat-map', { zoomControl: false, attributionControl: false }).setView([20, 0], 2);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(threatMap);
+        }
+        locations.forEach(loc => {
+            const r = Math.max(5, Math.min(25, loc.count * 3));
+            L.circleMarker([loc.lat, loc.lon], {
+                radius: r, color: '#ff4757', fillColor: '#ff4757',
+                fillOpacity: 0.6, weight: 1,
+            }).addTo(threatMap).bindTooltip(`<b>${loc.country_name}</b><br>${loc.count} threats`, { sticky: true });
+        });
+    } catch(e) {
+        document.getElementById('threat-map').innerHTML = '<div class="flex items-center justify-center h-full text-xs italic" style="color:var(--text-muted)">Map unavailable</div>';
+    }
+}
+
+// Init
+loadThreatStats();
+loadThreatTrends();
+loadRecentThreats();
+loadTrendingCampaigns();
+loadThreatMap();
+setInterval(loadRecentThreats, 30000);
+setInterval(loadThreatStats, 60000);
+</script>
+{% endblock %}

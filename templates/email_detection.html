@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Email Analyzer — PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-10">
+
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+            <i class="fas fa-envelope" style="color: var(--purple);"></i>
+            <span class="gradient-text">Email</span> Analyzer
+        </h1>
+        <p class="mt-1" style="color: var(--text-muted);">Paste suspicious email content to detect phishing attempts using our DistilBERT AI model.</p>
+    </div>
+
+    <div class="cyber-card p-8">
+        <div class="flex flex-col gap-4">
+            <div>
+                <label class="block text-sm font-medium text-white mb-2">Paste Email Content</label>
+                <textarea id="email-input" rows="7"
+                    placeholder="Paste the full email body here, including subject and headers if available…"
+                    class="form-input px-4 py-3 text-sm w-full resize-none"></textarea>
+                <div class="flex justify-between mt-1">
+                    <span class="text-xs" style="color:var(--text-muted)">Tip: include subject line for better accuracy</span>
+                    <span id="char-count" class="text-xs" style="color:var(--text-muted)">0 chars</span>
+                </div>
+            </div>
+            <button id="analyze-email-btn" class="btn-security px-6 py-3 flex items-center justify-center gap-2">
+                <i class="fas fa-envelope-open-text"></i> Analyze Email
+            </button>
+        </div>
+
+        <!-- Scanning animation -->
+        <div id="email-scan-anim" class="hidden mt-8">
+            <div class="flex flex-col items-center gap-4">
+                <div class="relative w-20 h-20">
+                    <svg class="w-full h-full" viewBox="0 0 80 80">
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(124,58,237,0.15)" stroke-width="4"/>
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="#7c3aed" stroke-width="4"
+                            stroke-dasharray="213" stroke-dashoffset="213" stroke-linecap="round"
+                            style="animation: scanProgress 2s ease-in-out infinite;">
+                        </circle>
+                    </svg>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <i class="fas fa-brain text-xl" style="color:#a78bfa;"></i>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <p class="text-white font-medium text-sm" id="email-scan-step">Loading AI model…</p>
+                    <p class="text-xs mt-1" style="color:var(--text-muted)">DistilBERT NLP analysis in progress</p>
+                </div>
+                <div class="w-full max-w-xs">
+                    <div class="flex justify-between text-xs mb-1" style="color:var(--text-muted);">
+                        <span>Analysis progress</span><span id="email-scan-pct">0%</span>
+                    </div>
+                    <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(124,58,237,0.1);">
+                        <div id="email-scan-bar" class="h-full rounded-full transition-all duration-500"
+                             style="width:0%; background:linear-gradient(90deg,#7c3aed,#a78bfa);"></div>
+                    </div>
+                </div>
+                <div class="flex gap-6 text-xs" style="color:var(--text-muted);">
+                    <span id="echk-tok"><i class="fas fa-circle-notch fa-spin mr-1"></i>Tokenizing</span>
+                    <span id="echk-nlp"><i class="fas fa-circle-notch fa-spin mr-1"></i>NLP Model</span>
+                    <span id="echk-sig"><i class="fas fa-circle-notch fa-spin mr-1"></i>Signals</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="email-result" class="hidden mt-6"></div>
+    </div>
+
+    <!-- Phishing signals -->
+    <div class="mt-6 cyber-card p-6">
+        <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+            <i class="fas fa-lightbulb" style="color: var(--yellow);"></i> Common phishing signals we detect
+        </h3>
+        <ul class="grid grid-cols-2 gap-2 text-sm" style="color: var(--text-muted);">
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Urgency / threats</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Suspicious links</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Spoofed senders</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Credential requests</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Grammar errors</li>
+            <li class="flex items-center gap-2"><i class="fas fa-check-circle" style="color: var(--green);"></i> Unusual attachments</li>
+        </ul>
+    </div>
+</div>
+
+<style>
+@keyframes scanProgress {
+    0%   { stroke-dashoffset: 213; }
+    50%  { stroke-dashoffset: 0; }
+    100% { stroke-dashoffset: -213; }
+}
+</style>
+
+<script>
+document.getElementById('email-input').addEventListener('input', function() {
+    document.getElementById('char-count').textContent = this.value.length + ' chars';
+});
+
+const EMAIL_STEPS = [
+    { label: 'Tokenizing email content…',    pct: 25 },
+    { label: 'Running DistilBERT model…',    pct: 55 },
+    { label: 'Extracting phishing signals…', pct: 80 },
+    { label: 'Generating risk report…',      pct: 95 },
+];
+
+function animateEmailScan() {
+    let i = 0;
+    const interval = setInterval(function() {
+        if (i >= EMAIL_STEPS.length) { clearInterval(interval); return; }
+        document.getElementById('email-scan-step').textContent = EMAIL_STEPS[i].label;
+        document.getElementById('email-scan-pct').textContent = EMAIL_STEPS[i].pct + '%';
+        document.getElementById('email-scan-bar').style.width = EMAIL_STEPS[i].pct + '%';
+        if (i >= 1) document.getElementById('echk-tok').innerHTML = '<i class="fas fa-check-circle mr-1" style="color:var(--green)"></i>Tokenizing';
+        if (i >= 2) document.getElementById('echk-nlp').innerHTML = '<i class="fas fa-check-circle mr-1" style="color:var(--green)"></i>NLP Model';
+        if (i >= 3) document.getElementById('echk-sig').innerHTML = '<i class="fas fa-check-circle mr-1" style="color:var(--green)"></i>Signals';
+        i++;
+    }, 700);
+}
+
+function signalBar(label, rawVal, maxVal, color) {
+    var pct = maxVal > 0 ? Math.min(100, Math.round((rawVal / maxVal) * 100)) : (rawVal ? 100 : 0);
+    var display = typeof rawVal === 'boolean' ? (rawVal ? 'Yes' : 'No') : rawVal;
+    var barColor = color || (pct > 60 ? '#ff4757' : pct > 30 ? '#ffd32a' : '#00ff88');
+    return '<div class="mb-3">' +
+        '<div class="flex justify-between text-xs mb-1">' +
+        '<span style="color:var(--text-muted)">' + label + '</span>' +
+        '<span style="color:' + barColor + '">' + display + '</span>' +
+        '</div>' +
+        '<div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,0.05);">' +
+        '<div class="h-full rounded-full" style="width:' + pct + '%; background:' + barColor + '; transition:width 1s ease;"></div>' +
+        '</div></div>';
+}
+
+function metaRow(label, value, good) {
+    var color = good === true ? '#00ff88' : good === false ? '#ff4757' : '#94a3b8';
+    return '<div class="flex items-center justify-between py-1.5 border-b" style="border-color:rgba(0,212,255,0.06)">' +
+        '<span class="text-xs" style="color:var(--text-muted)">' + label + '</span>' +
+        '<span class="text-xs font-medium" style="color:' + color + '">' + value + '</span>' +
+        '</div>';
+}
+
+function renderResult(data, container) {
+    var score = parseInt(data.score) || 0;
+    var isHigh = data.risk_level === 'High';
+    var isMed  = data.risk_level === 'Medium';
+    var scoreColor = isHigh ? '#ff4757' : isMed ? '#ffd32a' : '#00ff88';
+    var badgeClass = isHigh ? 'high' : isMed ? 'medium' : 'low';
+    var ringColor  = isHigh ? '#ff4757' : isMed ? '#ffd32a' : '#00ff88';
+    var circumference = 2 * Math.PI * 36;
+    var offset = circumference - (score / 100) * circumference;
+    var conf = data.confidence
+        ? '<span class="text-xs px-2 py-0.5 rounded" style="background:rgba(124,58,237,0.15);color:#a78bfa">Confidence: ' + data.confidence + '</span>'
+        : '';
+    var verdict = isHigh
+        ? '&#9888;&#65039; High probability of phishing. Do not click any links or provide credentials.'
+        : isMed
+        ? '&#9889; Some phishing indicators found. Review carefully before acting.'
+        : '&#9989; Email appears legitimate based on AI analysis.';
+
+    // --- Signal bars from real features ---
+    var f = data.features || {};
+    var maxKw = 10, maxLinks = 5, maxUrgency = 5, maxFinancial = 5;
+    var signalBars =
+        signalBar('Suspicious Keywords', f.suspicious_keywords || 0, maxKw, f.suspicious_keywords > 2 ? '#ff4757' : '#00ff88') +
+        signalBar('Embedded Links', f.links_count || 0, maxLinks, f.links_count > 1 ? '#ffa500' : '#00ff88') +
+        signalBar('Urgency Language', f.urgency_words || 0, maxUrgency, f.urgency_words > 1 ? '#ff4757' : '#00ff88') +
+        signalBar('Financial Terms', f.financial_terms || 0, maxFinancial, f.financial_terms > 2 ? '#ffd32a' : '#00ff88') +
+        signalBar('Shortened URLs', f.shortened_urls || 0, 3, f.shortened_urls > 0 ? '#ff4757' : '#00ff88') +
+        signalBar('Grammar Issues', f.grammar_errors || 0, 5, f.grammar_errors > 1 ? '#ffd32a' : '#00ff88');
+
+    // --- Email header metadata ---
+    var senderVal = f.sender || 'Unknown';
+    var subjectVal = f.subject || 'No Subject';
+    var metaRows =
+        metaRow('Sender', senderVal, !f.sender_suspicious) +
+        metaRow('Subject', subjectVal, !f.subject_suspicious) +
+        metaRow('Shortened URLs', f.shortened_urls > 0 ? 'Detected (' + f.shortened_urls + ')' : 'None', f.shortened_urls === 0) +
+        metaRow('Mentions Attachments', f.attachments_mentioned ? 'Yes' : 'No', !f.attachments_mentioned) +
+        metaRow('Generic Greeting', f.generic_greeting ? 'Yes' : 'No', !f.generic_greeting) +
+        metaRow('Grammar Issues', f.grammar_errors > 0 ? f.grammar_errors + ' found' : 'None', f.grammar_errors === 0);
+
+    // --- Risk factors list ---
+    var riskFactors = data.risk_factors || [];
+    var riskHtml = '';
+    if (riskFactors.length > 0) {
+        riskHtml = '<div class="p-5 rounded-xl border" style="background:var(--bg-secondary); border-color:rgba(255,71,87,0.3);">' +
+            '<h4 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">' +
+            '<i class="fas fa-exclamation-triangle" style="color:#ff4757"></i> Risk Factors</h4>' +
+            '<ul class="space-y-1">' +
+            riskFactors.map(function(r) {
+                return '<li class="text-xs flex items-start gap-2" style="color:#fca5a5">' +
+                    '<i class="fas fa-times-circle mt-0.5" style="color:#ff4757;flex-shrink:0"></i>' + r + '</li>';
+            }).join('') +
+            '</ul></div>';
+    } else {
+        riskHtml = '<div class="p-4 rounded-xl border text-xs" style="background:rgba(0,255,136,0.05); border-color:rgba(0,255,136,0.2); color:#00ff88;">' +
+            '<i class="fas fa-check-circle mr-2"></i>No significant risk factors detected.</div>';
+    }
+
+    container.innerHTML =
+        '<div class="space-y-4">' +
+        // Score + verdict
+        '<div class="p-5 rounded-xl border flex items-center gap-6" style="background:var(--bg-secondary); border-color:' + ringColor + '40;">' +
+        '<div class="flex-shrink-0 relative w-24 h-24">' +
+        '<svg viewBox="0 0 80 80" class="w-full h-full -rotate-90">' +
+        '<circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="6"/>' +
+        '<circle cx="40" cy="40" r="36" fill="none" stroke="' + ringColor + '" stroke-width="6"' +
+        ' stroke-dasharray="' + circumference + '" stroke-dashoffset="' + circumference + '"' +
+        ' stroke-linecap="round" id="email-score-ring"/>' +
+        '</svg>' +
+        '<div class="absolute inset-0 flex flex-col items-center justify-center">' +
+        '<span class="text-xl font-black" style="color:' + scoreColor + '">' + score + '</span>' +
+        '<span class="text-xs" style="color:var(--text-muted)">/ 100</span>' +
+        '</div></div>' +
+        '<div class="flex-1">' +
+        '<div class="flex flex-wrap items-center gap-2 mb-2">' +
+        '<span class="text-lg font-bold text-white">' + data.prediction + '</span>' +
+        '<span class="risk-badge ' + badgeClass + '">' + data.risk_level + ' Risk</span>' +
+        conf + '</div>' +
+        '<p class="text-sm" style="color:var(--text-muted)">' + verdict + '</p>' +
+        '</div></div>' +
+        // Signal bars
+        '<div class="p-5 rounded-xl border" style="background:var(--bg-secondary); border-color:var(--border-glow);">' +
+        '<h4 class="text-sm font-semibold text-white mb-4 flex items-center gap-2">' +
+        '<i class="fas fa-chart-bar" style="color:#a78bfa"></i> Threat Signal Analysis</h4>' +
+        signalBars + '</div>' +
+        // Email header metadata
+        '<div class="p-5 rounded-xl border" style="background:var(--bg-secondary); border-color:var(--border-glow);">' +
+        '<h4 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">' +
+        '<i class="fas fa-envelope-open" style="color:var(--cyan)"></i> Email Header Analysis</h4>' +
+        metaRows + '</div>' +
+        // Risk factors
+        riskHtml +
+        '</div>';
+
+    container.classList.remove('hidden');
+    setTimeout(function() {
+        var ring = document.getElementById('email-score-ring');
+        if (ring) {
+            ring.style.strokeDashoffset = offset;
+            ring.style.transition = 'stroke-dashoffset 1.2s ease';
+        }
+    }, 100);
+}
+
+document.getElementById('analyze-email-btn').addEventListener('click', async function() {
+    var email = document.getElementById('email-input').value.trim();
+    if (!email) return;
+    var btn = document.getElementById('analyze-email-btn');
+    var result = document.getElementById('email-result');
+    var anim = document.getElementById('email-scan-anim');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="security-spinner inline-block mr-2"></span> Analyzing…';
+    result.classList.add('hidden');
+    anim.classList.remove('hidden');
+
+    ['echk-tok','echk-nlp','echk-sig'].forEach(function(id, i) {
+        var labels = ['Tokenizing','NLP Model','Signals'];
+        document.getElementById(id).innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>' + labels[i];
+    });
+    document.getElementById('email-scan-bar').style.width = '0%';
+    document.getElementById('email-scan-pct').textContent = '0%';
+    animateEmailScan();
+
+    try {
+        var res = await fetch('/analyze_email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email })
+        });
+        var data = await res.json();
+        anim.classList.add('hidden');
+        renderResult(data, result);
+    } catch(e) {
+        anim.classList.add('hidden');
+        result.innerHTML = '<p class="flash-error">Request failed. Please try again.</p>';
+        result.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-envelope-open-text"></i> Analyze Email';
+    }
+});
+</script>
+{% endblock %}

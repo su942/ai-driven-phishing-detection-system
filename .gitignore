@@ -1,0 +1,46 @@
+# Environment
+.env
+env/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Model files (too large for GitHub)
+final_model/
+results/
+*.pkl
+*.bin
+*.pt
+*.pth
+*.safetensors
+
+# Database
+analysis.db
+
+# Uploads
+uploads/profile_pictures/*
+!uploads/profile_pictures/.gitkeep
+
+# Firebase service account (sensitive)
+firebase-service-account.json
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+*.ipynb
+
+# Dataset (large files)
+Dataset/
+
+# Large static files
+static/bg_vid.mp4
+
+# VS Code
+.vscode/
+
+# Kiro specs
+.kiro/
+
+# OS
+.DS_Store
+Thumbs.db

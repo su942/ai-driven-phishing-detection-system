@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}About — PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-12">
+
+    <!-- Hero -->
+    <div class="text-center mb-14">
+        <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl mb-6"
+             style="background: linear-gradient(135deg, rgba(124,58,237,0.2), rgba(0,212,255,0.2)); border: 1px solid rgba(0,212,255,0.3);">
+            <i class="fas fa-shield-alt text-4xl" style="color: var(--cyan);"></i>
+        </div>
+        <h1 class="text-4xl font-bold text-white mb-4">
+            About <span class="gradient-text">PhishShield</span>
+        </h1>
+        <p class="text-lg max-w-2xl mx-auto" style="color: var(--text-muted);">
+            An AI-powered phishing detection platform that protects individuals and organizations from cyber threats in real time.
+        </p>
+    </div>
+
+    <!-- Mission -->
+    <div class="cyber-card p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-4">Our Mission</h2>
+        <p class="text-lg leading-relaxed mb-6" style="color: var(--text-primary);">
+            PhishShield was built to make advanced cybersecurity accessible to everyone. We combine machine learning models trained on millions of phishing examples with real-time threat intelligence to give you instant, accurate results.
+        </p>
+        <ul class="space-y-4">
+            <li class="flex items-start gap-3">
+                <i class="fas fa-shield-alt text-xl mt-0.5" style="color: var(--cyan);"></i>
+                <div><span class="font-semibold text-white">Real-Time Protection</span><br>
+                <span style="color: var(--text-muted);">Detect phishing attempts instantly with advanced AI algorithms.</span></div>
+            </li>
+            <li class="flex items-start gap-3">
+                <i class="fas fa-brain text-xl mt-0.5" style="color: var(--purple);"></i>
+                <div><span class="font-semibold text-white">AI-Powered</span><br>
+                <span style="color: var(--text-muted);">DistilBERT model trained on millions of phishing examples for email analysis.</span></div>
+            </li>
+            <li class="flex items-start gap-3">
+                <i class="fas fa-bolt text-xl mt-0.5" style="color: var(--yellow);"></i>
+                <div><span class="font-semibold text-white">Fast Results</span><br>
+                <span style="color: var(--text-muted);">Get analysis results in under a second for URLs and emails.</span></div>
+            </li>
+            <li class="flex items-start gap-3">
+                <i class="fas fa-users text-xl mt-0.5" style="color: var(--green);"></i>
+                <div><span class="font-semibold text-white">User-Friendly</span><br>
+                <span style="color: var(--text-muted);">Simple interface designed for both individuals and organizations.</span></div>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="stat-card text-center">
+            <div class="text-3xl font-bold mb-1" style="color: var(--cyan);">99.8%</div>
+            <div class="stat-label">Accuracy Rate</div>
+        </div>
+        <div class="stat-card text-center">
+            <div class="text-3xl font-bold mb-1" style="color: var(--purple);">1M+</div>
+            <div class="stat-label">URLs Analyzed</div>
+        </div>
+        <div class="stat-card text-center">
+            <div class="text-3xl font-bold mb-1" style="color: var(--green);">24/7</div>
+            <div class="stat-label">Protection</div>
+        </div>
+        <div class="stat-card text-center">
+            <div class="text-3xl font-bold mb-1" style="color: var(--cyan);">0.1s</div>
+            <div class="stat-label">Response Time</div>
+        </div>
+    </div>
+
+    <!-- Team -->
+    <div class="cyber-card p-8">
+        <h2 class="text-2xl font-bold text-white mb-6">Our Team</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {% set team = [
+                ('Suraj Alam',       'Lead Developer',    'fa-code',        'cyan',   'suraj.jpg'),
+                ('Hemant Koli',      'Security Analyst',  'fa-user-shield', 'purple', 'hemant.jpg'),
+                ('Aman Jankar',      'Data Scientist',    'fa-brain',       'green',  'aman.jpg'),
+                ('Prathamesh Golhar','Backend Engineer',  'fa-server',      'cyan',   'prathamesh.jpg'),
+            ] %}
+            {% for name, role, icon, color, img in team %}
+            <div class="flex items-center gap-4 p-4 rounded-xl" style="background: var(--bg-secondary); border: 1px solid var(--border-glow);">
+                <div class="w-14 h-14 rounded-full overflow-hidden flex-shrink-0"
+                     style="border: 2px solid rgba(0,212,255,0.3);">
+                    <img src="{{ url_for('static', filename='images/' + img) }}"
+                         class="w-full h-full object-cover"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                         alt="{{ name }}">
+                    <div class="w-full h-full hidden items-center justify-center"
+                         style="background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(0,212,255,0.3));">
+                        <i class="fas {{ icon }}" style="color: var(--{{ color }});"></i>
+                    </div>
+                </div>
+                <div>
+                    <p class="font-semibold text-white">{{ name }}</p>
+                    <p class="text-sm" style="color: var(--text-muted);">{{ role }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Tech stack -->
+    <div class="mt-8 cyber-card p-8">
+        <h2 class="text-2xl font-bold text-white mb-6">Technology Stack</h2>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {% set stack = [
+                ('fa-python',     'Python / Flask',    'Backend framework',          'cyan'),
+                ('fa-brain',      'DistilBERT',        'Email phishing detection',   'purple'),
+                ('fa-robot',      'Scikit-learn',      'URL classification model',   'green'),
+                ('fa-database',   'MongoDB + SQLite',  'User & analysis storage',    'cyan'),
+                ('fa-fire',       'Firebase Auth',     'Authentication & security',  'yellow'),
+                ('fa-virus-slash','VirusTotal API',    'File threat scanning',       'red'),
+            ] %}
+            {% for icon, name, desc, color in stack %}
+            <div class="p-4 rounded-xl" style="background: var(--bg-secondary); border: 1px solid var(--border-glow);">
+                <i class="fas {{ icon }} text-xl mb-2" style="color: var(--{{ color }});"></i>
+                <p class="font-semibold text-white text-sm">{{ name }}</p>
+                <p class="text-xs mt-1" style="color: var(--text-muted);">{{ desc }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

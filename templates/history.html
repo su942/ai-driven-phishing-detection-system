@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Analysis History — PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-10">
+
+    <div class="mb-8 flex items-center justify-between">
+        <div>
+            <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+                <i class="fas fa-history" style="color: var(--cyan);"></i>
+                Analysis <span class="gradient-text ml-2">History</span>
+            </h1>
+            <p class="mt-1" style="color: var(--text-muted);">All your past URL, email, and file scans in one place.</p>
+        </div>
+        <button id="clear-filters-btn" class="btn-cyber px-4 py-2 text-sm hidden">
+            <i class="fas fa-times mr-1"></i> Clear Filter
+        </button>
+    </div>
+
+    <!-- Filter tabs -->
+    <div class="flex gap-2 mb-6 flex-wrap">
+        <button class="filter-btn active px-4 py-2 rounded-lg text-sm font-medium transition-all" data-type="all">All</button>
+        <button class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition-all" data-type="url">
+            <i class="fas fa-link mr-1"></i> URLs
+        </button>
+        <button class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition-all" data-type="email">
+            <i class="fas fa-envelope mr-1"></i> Emails
+        </button>
+        <button class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition-all" data-type="file">
+            <i class="fas fa-file mr-1"></i> Files
+        </button>
+    </div>
+
+    <div class="cyber-card overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="cyber-table min-w-full">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Content</th>
+                        <th>Prediction</th>
+                        <th>Score</th>
+                        <th>Risk</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="history-body">
+                    <tr>
+                        <td colspan="6" class="text-center py-8 italic" style="color: var(--text-muted);">
+                            <span class="security-spinner inline-block mr-2"></span> Loading history…
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p id="history-count" class="mt-3 text-sm" style="color: var(--text-muted);"></p>
+</div>
+
+<style>
+.filter-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(0,212,255,0.15);
+    color: var(--text-muted);
+}
+.filter-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.filter-btn.active {
+    background: rgba(0,212,255,0.1);
+    border-color: var(--cyan);
+    color: var(--cyan);
+}
+</style>
+
+<script>
+const TYPE_ICONS = {
+    url:   { icon: 'fa-link',     color: 'var(--cyan)'   },
+    email: { icon: 'fa-envelope', color: 'var(--purple)' },
+    file:  { icon: 'fa-file',     color: 'var(--green)'  },
+};
+
+let allHistory = [];
+let currentFilter = 'all';
+
+function riskBadge(level) {
+    const map = {
+        'High':     'high',
+        'Critical': 'high',
+        'Medium':   'medium',
+        'Low':      'low',
+    };
+    return `<span class="risk-badge ${map[level] || 'low'}">${level || 'N/A'}</span>`;
+}
+
+function scoreColor(score) {
+    if (score == null) return 'var(--text-muted)';
+    if (score >= 80) return 'var(--green)';
+    if (score >= 60) return 'var(--yellow)';
+    return 'var(--red)';
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('history-body');
+    document.getElementById('history-count').textContent = `Showing ${data.length} record${data.length !== 1 ? 's' : ''}`;
+
+    if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 italic" style="color: var(--text-muted);">No records found.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = data.map((row, idx) => {
+        const icon = TYPE_ICONS[row.type] || { icon: 'fa-shield-alt', color: 'var(--text-muted)' };
+        const details = row.details ? (() => { try { return JSON.stringify(JSON.parse(row.details), null, 2); } catch { return row.details; } })() : 'No details.';
+        return `
+        <tr class="cursor-pointer" onclick="toggleDetails(${idx})">
+            <td><i class="fas ${icon.icon}" style="color:${icon.color}"></i> <span class="capitalize text-xs ml-1" style="color:var(--text-muted)">${row.type}</span></td>
+            <td class="font-mono text-xs max-w-xs truncate" style="max-width:220px">${row.content}</td>
+            <td class="text-sm">${row.prediction}</td>
+            <td class="font-bold" style="color:${scoreColor(row.score)}">${row.score != null ? row.score : '—'}</td>
+            <td>${riskBadge(row.risk_level)}</td>
+            <td class="text-xs" style="color:var(--text-muted)">${row.created_at}</td>
+        </tr>
+        <tr id="details-${idx}" class="hidden">
+            <td colspan="6" class="px-4 pb-4">
+                <pre class="text-xs whitespace-pre-wrap break-all p-3 rounded" style="background:var(--bg-primary);color:var(--text-primary);max-height:180px;overflow-y:auto">${details}</pre>
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+function toggleDetails(idx) {
+    const row = document.getElementById(`details-${idx}`);
+    row.classList.toggle('hidden');
+}
+
+async function loadHistory() {
+    try {
+        const res = await fetch('/get_history');
+        allHistory = await res.json();
+        applyFilter();
+    } catch(e) {
+        document.getElementById('history-body').innerHTML =
+            `<tr><td colspan="6" class="text-center py-8 flash-error">Failed to load history.</td></tr>`;
+    }
+}
+
+function applyFilter() {
+    const filtered = currentFilter === 'all' ? allHistory : allHistory.filter(r => r.type === currentFilter);
+    renderTable(filtered);
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.type;
+        applyFilter();
+    });
+});
+
+loadHistory();
+</script>
+{% endblock %}

@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% block title %}File Scanner — PhishShield{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-10">
+
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+            <i class="fas fa-file-shield" style="color: var(--green);"></i>
+            <span class="gradient-text">File</span> Scanner
+        </h1>
+        <p class="mt-1" style="color: var(--text-muted);">Upload any file to scan it with 70+ antivirus engines.</p>
+    </div>
+
+    <div class="cyber-card p-8">
+        <!-- Info banner -->
+        <div class="mb-5 text-sm p-3 rounded-lg flex items-center gap-2" style="color: var(--yellow); background: rgba(255,211,42,0.08); border: 1px solid rgba(255,211,42,0.25);">
+            <i class="fas fa-info-circle"></i>
+            Multi-Engine API · Max 32 MB · Executables blocked for safety
+        </div>
+
+        <!-- Drop zone -->
+        <div id="upload-area" class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-300 mb-4"
+             style="border-color: var(--border-glow);"
+             ondragover="event.preventDefault(); this.style.borderColor='var(--green)'; this.style.background='rgba(0,255,136,0.03)'"
+             ondragleave="this.style.borderColor='var(--border-glow)'; this.style.background=''"
+             ondrop="handleDrop(event)">
+            <input type="file" id="file-input" class="hidden">
+            <i class="fas fa-cloud-upload-alt text-4xl mb-3" style="color: var(--text-muted);"></i>
+            <p class="text-white font-medium mb-1">Drag & drop a file here</p>
+            <p class="text-sm mb-4" style="color: var(--text-muted);">or click to browse</p>
+            <button id="browse-btn" class="btn-cyber px-5 py-2 text-sm">
+                <i class="fas fa-folder-open mr-2"></i>Browse Files
+            </button>
+        </div>
+
+        <!-- Selected file info -->
+        <div id="file-info" class="hidden p-3 rounded-lg border mb-4" style="background: var(--bg-secondary); border-color: var(--border-glow);">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <i id="file-type-icon" class="fas fa-file text-xl" style="color: var(--cyan);"></i>
+                    <div>
+                        <p id="file-name" class="font-medium text-white text-sm"></p>
+                        <p id="file-size" class="text-xs" style="color: var(--text-muted);"></p>
+                    </div>
+                </div>
+                <button id="remove-file" style="color: var(--red);" class="hover:opacity-70 transition-opacity">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+
+        <button id="scan-file-btn" disabled
+            class="btn-security w-full py-3 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fas fa-shield-alt"></i> Scan File
+        </button>
+
+        <!-- Scanning animation -->
+        <div id="file-scan-anim" class="hidden mt-8">
+            <div class="flex flex-col items-center gap-4">
+                <!-- Animated file scan visual -->
+                <div class="relative w-32 h-36">
+                    <svg viewBox="0 0 80 90" class="w-full h-full">
+                        <!-- File shape -->
+                        <path d="M10 5 L55 5 L70 20 L70 85 L10 85 Z" fill="rgba(0,255,136,0.05)" stroke="rgba(0,255,136,0.3)" stroke-width="1.5"/>
+                        <path d="M55 5 L55 20 L70 20" fill="none" stroke="rgba(0,255,136,0.3)" stroke-width="1.5"/>
+                        <!-- Scan line -->
+                        <line id="file-scan-line" x1="10" y1="40" x2="70" y2="40"
+                            stroke="#00ff88" stroke-width="1.5" stroke-linecap="round" opacity="0.8"
+                            style="animation: fileScan 1.5s ease-in-out infinite;"/>
+                        <!-- Scan glow -->
+                        <rect x="10" y="36" width="60" height="8" fill="rgba(0,255,136,0.08)"
+                            style="animation: fileScan 1.5s ease-in-out infinite;"/>
+                        <!-- Lines inside file -->
+                        <line x1="20" y1="35" x2="60" y2="35" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                        <line x1="20" y1="45" x2="60" y2="45" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                        <line x1="20" y1="55" x2="50" y2="55" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                        <line x1="20" y1="65" x2="55" y2="65" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                    </svg>
+                </div>
+                <div class="text-center">
+                    <p class="text-white font-medium text-sm" id="file-scan-step">Uploading file…</p>
+                    <p class="text-xs mt-1" style="color:var(--text-muted)">Multi-engine analysis in progress</p>
+                </div>
+                <div class="w-full max-w-xs">
+                    <div class="flex justify-between text-xs mb-1" style="color:var(--text-muted);">
+                        <span>Scan progress</span><span id="file-scan-pct">0%</span>
+                    </div>
+                    <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(0,255,136,0.1);">
+                        <div id="file-scan-bar" class="h-full rounded-full transition-all duration-500"
+                             style="width:0%; background:linear-gradient(90deg,#00ff88,#00d4ff);"></div>
+                    </div>
+                </div>
+                <div class="flex gap-4 text-xs" style="color:var(--text-muted);">
+                    <span id="fchk-upload"><i class="fas fa-circle-notch fa-spin mr-1"></i>Upload</span>
+                    <span id="fchk-hash"><i class="fas fa-circle-notch fa-spin mr-1"></i>Hash</span>
+                    <span id="fchk-engines"><i class="fas fa-circle-notch fa-spin mr-1"></i>Engines</span>
+                    <span id="fchk-report"><i class="fas fa-circle-notch fa-spin mr-1"></i>Report</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="scan-result" class="hidden mt-6"></div>
+    </div>
+
+    <!-- Allowed types -->
+    <div class="mt-6 cyber-card p-6">
+        <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+            <i class="fas fa-check-circle" style="color: var(--green);"></i> Allowed file types
+        </h3>
+        <div class="flex flex-wrap gap-2">
+            {% for ext in ['txt','pdf','doc','docx','zip','rar','jpg','jpeg','png','gif','webp'] %}
+            <span class="px-2 py-1 rounded text-xs font-mono" style="background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.2); color:var(--green);">.{{ ext }}</span>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes fileScan {
+    0%   { transform: translateY(-30px); opacity: 0; }
+    15%  { opacity: 1; }
+    85%  { opacity: 1; }
+    100% { transform: translateY(30px); opacity: 0; }
+}
+</style>
+
+<script>
+let selectedFile = null;
+
+const FILE_ICONS = {
+    pdf: 'fa-file-pdf', doc: 'fa-file-word', docx: 'fa-file-word',
+    zip: 'fa-file-zipper', rar: 'fa-file-zipper',
+    jpg: 'fa-file-image', jpeg: 'fa-file-image', png: 'fa-file-image',
+    gif: 'fa-file-image', webp: 'fa-file-image', txt: 'fa-file-lines',
+};
+
+function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+}
+
+function setFile(file) {
+    selectedFile = file;
+    document.getElementById('file-name').textContent = file.name;
+    document.getElementById('file-size').textContent = formatBytes(file.size);
+    const ext = file.name.split('.').pop().toLowerCase();
+    const icon = FILE_ICONS[ext] || 'fa-file';
+    document.getElementById('file-type-icon').className = `fas ${icon} text-xl`;
+    document.getElementById('file-info').classList.remove('hidden');
+    document.getElementById('scan-file-btn').disabled = false;
+}
+
+function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('upload-area').style.borderColor = 'var(--border-glow)';
+    document.getElementById('upload-area').style.background = '';
+    const file = e.dataTransfer.files[0];
+    if (file) setFile(file);
+}
+
+document.getElementById('upload-area').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('browse-btn').addEventListener('click', e => { e.stopPropagation(); document.getElementById('file-input').click(); });
+document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) setFile(e.target.files[0]); });
+document.getElementById('remove-file').addEventListener('click', () => {
+    selectedFile = null;
+    document.getElementById('file-info').classList.add('hidden');
+    document.getElementById('scan-file-btn').disabled = true;
+    document.getElementById('file-input').value = '';
+    document.getElementById('scan-result').classList.add('hidden');
+});
+
+const FILE_STEPS = [
+    { label: 'Uploading file securely…',      pct: 20 },
+    { label: 'Computing file hash…',           pct: 40 },
+    { label: 'Querying antivirus engines…',    pct: 70 },
+    { label: 'Compiling threat report…',       pct: 95 },
+];
+
+function animateFileScan() {
+    let i = 0;
+    const labels = ['Upload','Hash','Engines','Report'];
+    const ids = ['fchk-upload','fchk-hash','fchk-engines','fchk-report'];
+    const interval = setInterval(() => {
+        if (i >= FILE_STEPS.length) { clearInterval(interval); return; }
+        document.getElementById('file-scan-step').textContent = FILE_STEPS[i].label;
+        document.getElementById('file-scan-pct').textContent = FILE_STEPS[i].pct + '%';
+        document.getElementById('file-scan-bar').style.width = FILE_STEPS[i].pct + '%';
+        if (i > 0) {
+            document.getElementById(ids[i-1]).innerHTML = `<i class="fas fa-check-circle mr-1" style="color:var(--green)"></i>${labels[i-1]}`;
+        }
+        i++;
+    }, 800);
+}
+
+function renderFileResult(data) {
+    const result = document.getElementById('scan-result');
+    const score = parseInt(data.score) || 0;
+    const isHigh = data.risk_level === 'High' || data.risk_level === 'Critical';
+    const isMed  = data.risk_level === 'Medium';
+    const scoreColor = isHigh ? '#ff4757' : isMed ? '#ffd32a' : '#00ff88';
+    const badgeClass = isHigh ? 'high' : isMed ? 'medium' : 'low';
+    const ringColor  = isHigh ? '#ff4757' : isMed ? '#ffd32a' : '#00ff88';
+    const circumference = 2 * Math.PI * 36;
+    const offset = circumference - (score / 100) * circumference;
+
+    const positives = data.positives != null ? data.positives : null;
+    const total = data.total != null ? data.total : null;
+    const engineBar = (positives !== null && total !== null && total > 0) ? `
+        <div class="p-5 rounded-xl border" style="background:var(--bg-secondary); border-color:var(--border-glow);">
+            <h4 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                <i class="fas fa-shield-virus" style="color:var(--green)"></i> Engine Results
+            </h4>
+            <div class="flex items-center gap-4 mb-3">
+                <div class="text-center">
+                    <div class="text-2xl font-black" style="color:${positives > 0 ? '#ff4757' : '#00ff88'}">${positives}</div>
+                    <div class="text-xs" style="color:var(--text-muted)">Flagged</div>
+                </div>
+                <div class="flex-1">
+                    <div class="flex justify-between text-xs mb-1" style="color:var(--text-muted)">
+                        <span>${positives} / ${total} engines detected threat</span>
+                        <span>${((positives/total)*100).toFixed(1)}%</span>
+                    </div>
+                    <div class="h-3 rounded-full overflow-hidden" style="background:rgba(0,255,136,0.1);">
+                        <div class="h-full rounded-full" style="width:${(positives/total)*100}%; background:${positives > 5 ? '#ff4757' : positives > 0 ? '#ffd32a' : '#00ff88'}; transition:width 1s ease;"></div>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-black" style="color:#00ff88">${total - positives}</div>
+                    <div class="text-xs" style="color:var(--text-muted)">Clean</div>
+                </div>
+            </div>
+        </div>` : '';
+
+    let detailRows = '';
+    try {
+        const lines = (data.details || '').split('\n').filter(l => l.trim());
+        detailRows = lines.map(l => {
+            const [k, ...v] = l.split(':');
+            if (v.length) {
+                const val = v.join(':').trim();
+                const isBad  = val.toLowerCase().includes('malicious') || val.toLowerCase().includes('infected') || val === 'Yes';
+                const isGood = val.toLowerCase().includes('clean') || val.toLowerCase().includes('safe') || val === 'No';
+                const dot = isBad ? '#ff4757' : isGood ? '#00ff88' : '#64748b';
+                return `<div class="flex items-start justify-between gap-4 py-1.5 border-b" style="border-color:rgba(0,212,255,0.06)">
+                    <span class="text-xs" style="color:var(--text-muted)">${k.trim()}</span>
+                    <span class="text-xs font-medium text-right" style="color:${dot}">${val}</span>
+                </div>`;
+            }
+            return `<div class="py-1 text-xs" style="color:var(--text-muted)">${l}</div>`;
+        }).join('');
+    } catch(e) {
+        detailRows = `<pre class="text-xs whitespace-pre-wrap" style="color:var(--text-primary)">${data.details}</pre>`;
+    }
+
+    result.innerHTML = `
+        <div class="space-y-4">
+            <div class="p-5 rounded-xl border flex items-center gap-6" style="background:var(--bg-secondary); border-color:${ringColor}40;">
+                <div class="flex-shrink-0 relative w-24 h-24">
+                    <svg viewBox="0 0 80 80" class="w-full h-full -rotate-90">
+                        <circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="6"/>
+                        <circle cx="40" cy="40" r="36" fill="none" stroke="${ringColor}" stroke-width="6"
+                            stroke-dasharray="${circumference}" stroke-dashoffset="${circumference}"
+                            stroke-linecap="round" id="file-score-ring"/>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="text-xl font-black" style="color:${scoreColor}">${score}</span>
+                        <span class="text-xs" style="color:var(--text-muted)">/ 100</span>
+                    </div>
+                </div>
+                <div class="flex-1">
+                    <div class="flex items-center gap-3 mb-2">
+                        <span class="text-lg font-bold text-white">${data.prediction}</span>
+                        <span class="risk-badge ${badgeClass}">${data.risk_level} Risk</span>
+                    </div>
+                    <p class="text-sm" style="color:var(--text-muted)">
+                        ${isHigh ? '⚠️ Threat detected. Do not open or execute this file.' :
+                          isMed  ? '⚡ Suspicious file. Proceed with caution.' :
+                                   '✅ File appears clean across all engines.'}
+                    </p>
+                </div>
+            </div>
+            ${engineBar}
+            ${detailRows ? `
+            <div class="p-5 rounded-xl border" style="background:var(--bg-secondary); border-color:var(--border-glow);">
+                <h4 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                    <i class="fas fa-microscope" style="color:var(--cyan)"></i> Scan Details
+                </h4>
+                <div>${detailRows}</div>
+            </div>` : ''}
+        </div>`;
+    result.classList.remove('hidden');
+
+    setTimeout(() => {
+        const ring = document.getElementById('file-score-ring');
+        if (ring) ring.style.cssText += `stroke-dashoffset:${offset}; transition:stroke-dashoffset 1.2s ease;`;
+    }, 100);
+}
+
+document.getElementById('scan-file-btn').addEventListener('click', async () => {
+    if (!selectedFile) return;
+    const btn = document.getElementById('scan-file-btn');
+    const result = document.getElementById('scan-result');
+    const anim = document.getElementById('file-scan-anim');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="security-spinner inline-block mr-2"></span> Scanning… (may take 30–60s)';
+    result.classList.add('hidden');
+    anim.classList.remove('hidden');
+
+    ['fchk-upload','fchk-hash','fchk-engines','fchk-report'].forEach((id, i) => {
+        const labels = ['Upload','Hash','Engines','Report'];
+        document.getElementById(id).innerHTML = `<i class="fas fa-circle-notch fa-spin mr-1"></i>${labels[i]}`;
+    });
+    document.getElementById('file-scan-bar').style.width = '0%';
+    document.getElementById('file-scan-pct').textContent = '0%';
+    animateFileScan();
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+        const res = await fetch('/scan_file', { method: 'POST', body: formData });
+        const data = await res.json();
+        anim.classList.add('hidden');
+        renderFileResult(data);
+    } catch(e) {
+        anim.classList.add('hidden');
+        result.innerHTML = '<p class="flash-error">Scan failed. Please try again.</p>';
+        result.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-shield-alt"></i> Scan File';
+    }
+});
+</script>
+{% endblock %}
